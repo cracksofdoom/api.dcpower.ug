@@ -5,6 +5,7 @@ mod health;
 mod http;
 mod inventory;
 mod notification;
+mod openapi;
 mod order;
 mod payment;
 mod product;
@@ -70,6 +71,7 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(async move { notification::run_worker(worker_state).await });
     let app = Router::new()
         .merge(health::routes())
+        .merge(openapi::routes())
         .nest(
             "/api/v1",
             Router::new()

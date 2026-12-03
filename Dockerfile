@@ -3,6 +3,8 @@ WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 COPY migrations ./migrations
+COPY openapi.json ./openapi.json
+COPY api-client ./api-client
 RUN cargo build --release --locked
 
 FROM debian:bookworm-slim

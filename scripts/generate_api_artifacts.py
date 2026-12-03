@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Generate OpenAPI, Postman collection, and local environment from one endpoint list."""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "api-client"
+OUT.mkdir(exist_ok=True)
+
+
+def ref(name):
+    return {"$ref": f"#/components/schemas/{name}"}
+
+
+def array(item):
+    return {"type": "array", "items": item}
+
+
+def obj(properties, required=(), **extra):
+    return {"type": "object", "properties": properties, "required": list(required), **extra}
+
+
+string = {"type": "string"}
+uuid = {"type": "string", "format": "uuid"}
+datetime = {"type": "string", "format": "date-time"}
+integer = {"type": "integer", "format": "int64"}
+nullable_string = {"type": "string", "nullable": True}
+nullable_integer = {"type": "integer", "format": "int64", "nullable": True}
+nullable_uuid = {"type": "string", "format": "uuid", "nullable": True}
+
+categories = [
+    "Solar Panels & Lighting", "Solar Lights", "Solar Street Lights", "Solar Flood Lights",
+    "Batteries & Energy Storage", "Commercial & Industrial Solar",
+    "Complete Solar Systems & Kits", "Inverters, Chargers & MPPTs",
+    "Monitoring & Communication Accessories",
+]
+
+schemas = {
+    "Error": obj({"error": string}, ["error"]),
+    "AdminUser": obj({"id": uuid, "email": {"type": "string", "format": "email"}}, ["id", "email"]),
+    "AdminLoginInput": obj({"email": {"type": "string", "format": "email"}, "password": string}, ["email", "password"], additionalProperties=False),
+    "AdminLoginOutput": obj({"accessToken": string, "expiresIn": integer, "user": ref("AdminUser")}, ["accessToken", "expiresIn", "user"]),
+    "Stock": obj({"status": {"type": "string", "enum": ["in_stock", "out_of_stock", "pre_order"]}, "quantity": {"type": "integer", "format": "int64", "minimum": 0}}, ["status"], additionalProperties=False),
+    "PaymentOption": obj({"name": string, "description": string, "payments": {"type": "integer", "minimum": 1}, "amountPerPayment": {"type": "integer", "format": "int64", "minimum": 1}}, ["name", "description"], additionalProperties=False),
+    "SpecPair": {"type": "array", "items": string, "minItems": 2, "maxItems": 2},
+}
+product_props = {
+    "slug": string, "sku": string, "name": string, "brand": string,
+    "category": {"type": "string", "enum": categories}, "price": nullable_integer,
+    "oldPrice": nullable_integer, "stock": ref("Stock"), "summary": string,
+    "description": string, "features": array(string), "specs": array(ref("SpecPair")),
+    "images": array(string), "warranty": nullable_string, "support": nullable_string,
+    "installation": array(string), "applications": array(string),
+    "paymentOptions": array(ref("PaymentOption")), "featured": {"type": "boolean"},
+    "active": {"type": "boolean"}, "imageId": nullable_uuid,
+}
+schemas["ProductInput"] = obj(product_props, ["slug", "name", "brand", "category", "summary", "description"], additionalProperties=False)
+schemas["Product"] = obj({"id": uuid, **product_props, "createdAt": datetime, "updatedAt": datetime},
+    ["id", "slug", "name", "brand", "category", "price", "oldPrice", "stock", "sku", "summary", "description", "features", "specs", "images", "paymentOptions", "featured", "active", "createdAt", "updatedAt"])
+schemas["InventoryAdjustment"] = obj({"delta": {"type": "integer", "format": "int64"}, "reason": string}, ["delta", "reason"], additionalProperties=False)
+schemas["InventoryMovement"] = obj({"id": uuid, "product_id": uuid, "delta": integer, "reason": string, "created_at": datetime}, ["id", "product_id", "delta", "reason", "created_at"])
+schemas["OrderItemInput"] = obj({"product_id": uuid, "quantity": {"type": "integer", "format": "int64", "minimum": 1}}, ["product_id", "quantity"], additionalProperties=False)
+schemas["OrderInput"] = obj({
+    "customer_name": string, "customer_email": nullable_string, "customer_phone": string,
+    "delivery_address": string, "payment_method": {"type": "string", "enum": ["mtn", "airtel", "cash_on_delivery"]},
+    "items": array(ref("OrderItemInput")),
+}, ["customer_name", "customer_phone", "delivery_address", "payment_method", "items"], additionalProperties=False)
+order_props = {
+    "id": uuid, "customer_name": string, "customer_email": nullable_string, "customer_phone": string,
+    "delivery_address": string, "payment_method": string, "status": string, "payment_status": string,
+    "total_ugx": integer, "provider_reference": nullable_string,
+    "provider_transaction_id": nullable_string, "created_at": datetime, "updated_at": datetime,
+}
+schemas["Order"] = obj(order_props, list(order_props))
+schemas["OrderItem"] = obj({"product_id": uuid, "sku": string, "product_name": string, "quantity": integer, "unit_price_ugx": integer}, ["product_id", "sku", "product_name", "quantity", "unit_price_ugx"])
+schemas["OrderDetail"] = obj({**order_props, "items": array(ref("OrderItem"))}, [*order_props, "items"])
+payment_props = {"order_id": uuid, "payment_method": string, "payment_status": string, "total_ugx": integer, "provider_reference": nullable_string, "provider_transaction_id": nullable_string, "created_at": datetime, "updated_at": datetime}
+schemas["PaymentSummary"] = obj(payment_props, list(payment_props))
+schemas["Image"] = obj({"id": uuid, "content_type": string, "size_bytes": integer, "url": string}, ["id", "content_type", "size_bytes", "url"])
+schemas["Notification"] = obj({"id": uuid, "order_id": uuid, "channel": string, "recipient": string, "subject": string, "attempts": {"type": "integer"}, "next_attempt_at": datetime, "sent_at": {"type": "string", "format": "date-time", "nullable": True}, "last_error": nullable_string}, ["id", "order_id", "channel", "recipient", "subject", "attempts", "next_attempt_at"])
+
+product_example = {
+    "slug": "panel-450", "sku": "PANEL-450", "name": "450 W solar panel",
+    "brand": "DC Power", "category": "Solar Panels & Lighting", "price": 550000,
+    "stock": {"status": "out_of_stock", "quantity": 0},
+    "summary": "450 W solar panel", "description": "Monocrystalline panel",
+    "features": ["450 W output"], "specs": [["Power", "450 W"]], "images": [],
+}
+order_example = {
+    "customer_name": "Amina", "customer_email": "amina@example.com",
+    "customer_phone": "0772123456", "delivery_address": "Kampala",
+    "payment_method": "cash_on_delivery", "items": [{"product_id": "{{productId}}", "quantity": 1}],
+}
+
+ENDPOINTS = []
+
+def add(method, path, name, tag, response=None, status=200, body=None, example=None, auth=False,
+        headers=None, query=None, description=None, binary=None, script=None, path_vars=None):
+    ENDPOINTS.append(dict(method=method, path=path, name=name, tag=tag, response=response, status=status,
+        body=body, example=example, auth=auth, headers=headers or [], query=query or [],
+        description=description or name, binary=binary, script=script, path_vars=path_vars or {}))
+
+add("get", "/health", "Health", "System", description="Checks PostgreSQL and Redis; returns plain text ok.")
+add("get", "/openapi.json", "OpenAPI specification", "System", description="Download this OpenAPI JSON document.")
+add("get", "/postman/collection.json", "Postman collection", "System", description="Download the Postman v2.1 collection; Bruno can import it too.")
+add("get", "/postman/environment.json", "Postman local environment", "System", description="Download placeholder environment variables for Postman or Bruno.")
+add("post", "/api/v1/admin/auth/login", "Admin login", "Authentication", "AdminLoginOutput", body="AdminLoginInput", example={"email":"{{adminEmail}}", "password":"{{adminPassword}}"}, script="if (pm.response.code === 200) pm.environment.set('adminToken', pm.response.json().accessToken);")
+add("get", "/api/v1/admin/auth/me", "Current admin", "Authentication", "AdminUser", auth=True)
+add("post", "/api/v1/admin/auth/logout", "Admin logout", "Authentication", status=204, auth=True, script="if (pm.response.code === 204) pm.environment.unset('adminToken');")
+add("get", "/api/v1/products", "List products", "Products", "Product[]", query=[("category", "Filter by catalog category"), ("q", "Search name, SKU, or slug"), ("limit", "1 to 100"), ("offset", "Nonnegative offset")])
+add("post", "/api/v1/products", "Create product", "Products", "Product", 201, "ProductInput", product_example, True, script="if (pm.response.code === 201) pm.environment.set('productId', pm.response.json().id);")
+add("get", "/api/v1/products/slug/{slug}", "Get product by slug", "Products", "Product", path_vars={"slug":"productSlug"})
+add("get", "/api/v1/products/{id}", "Get product by ID", "Products", "Product", path_vars={"id":"productId"})
+add("put", "/api/v1/products/{id}", "Replace product", "Products", "Product", body="ProductInput", example=product_example, auth=True, path_vars={"id":"productId"})
+add("delete", "/api/v1/products/{id}", "Deactivate product", "Products", status=204, auth=True, path_vars={"id":"productId"})
+add("get", "/api/v1/admin/products", "List all products", "Products", "Product[]", auth=True, query=[("category", "Filter by catalog category"), ("q", "Search name, SKU, or slug"), ("limit", "1 to 100"), ("offset", "Nonnegative offset")])
+add("post", "/api/v1/admin/products/{id}/inventory", "Adjust inventory", "Inventory", "InventoryMovement", 201, "InventoryAdjustment", {"delta":10,"reason":"opening stock"}, True, path_vars={"id":"productId"})
+add("get", "/api/v1/admin/products/{id}/inventory", "Inventory history", "Inventory", "InventoryMovement[]", auth=True, path_vars={"id":"productId"})
+add("post", "/api/v1/images", "Upload image", "Images", "Image", 201, auth=True, binary="image/png", description="Send raw JPEG, PNG, or WebP bytes, at most 5 MiB; choose an image file in the client.", script="if (pm.response.code === 201) pm.environment.set('imageId', pm.response.json().id);")
+add("get", "/api/v1/images/{id}", "Download image", "Images", status=200, binary="response", path_vars={"id":"imageId"})
+add("post", "/api/v1/orders", "Create order", "Orders", "OrderDetail", 201, "OrderInput", order_example, headers=[("Idempotency-Key", "UUID identifying this checkout; reuse only for retries", "idempotencyKey")], script="if ([200, 201].includes(pm.response.code)) { pm.environment.set('orderId', pm.response.json().id); pm.environment.set('orderKey', pm.environment.get('idempotencyKey')); }")
+add("get", "/api/v1/orders/{id}", "Get customer order", "Orders", "OrderDetail", headers=[("X-Order-Key", "Checkout idempotency UUID", "orderKey")], path_vars={"id":"orderId"})
+add("get", "/api/v1/admin/orders", "List orders", "Orders", "Order[]", auth=True, query=[("limit", "1 to 100"), ("offset", "Nonnegative offset")])
+add("get", "/api/v1/admin/orders/{id}", "Get admin order", "Orders", "OrderDetail", auth=True, path_vars={"id":"orderId"})
+add("post", "/api/v1/admin/orders/{id}/fulfill", "Fulfill order", "Orders", "OrderDetail", auth=True, path_vars={"id":"orderId"})
+add("post", "/api/v1/admin/orders/{id}/cancel", "Cancel order", "Orders", "OrderDetail", auth=True, path_vars={"id":"orderId"})
+add("get", "/api/v1/admin/payments", "List payments", "Payments", "PaymentSummary[]", auth=True, query=[("limit", "1 to 100"), ("offset", "Nonnegative offset")])
+add("get", "/api/v1/admin/payments/{id}", "Get payment order", "Payments", "Order", auth=True, path_vars={"id":"orderId"})
+add("post", "/api/v1/admin/orders/{id}/payment/initiate", "Initiate mobile payment", "Payments", "Order", auth=True, path_vars={"id":"orderId"})
+add("post", "/api/v1/admin/orders/{id}/payment/refresh", "Refresh payment", "Payments", "Order", auth=True, path_vars={"id":"orderId"})
+add("post", "/api/v1/admin/orders/{id}/payment/cash", "Record cash payment", "Payments", "Order", auth=True, path_vars={"id":"orderId"})
+add("post", "/api/v1/payments/webhooks/marzpay", "MarzPay webhook", "Payments", status=204, body="WebhookPayload", example={"data":{"transaction":{"reference":"{{providerReference}}","uuid":"{{providerTransactionId}}"}}}, headers=[("X-MarzPay-Timestamp", "Unix timestamp within five minutes", "marzpayTimestamp"), ("X-MarzPay-Signature", "v1=<hex HMAC-SHA256 of timestamp + '.' + raw body>", "marzpaySignature")], description="Provider-only callback. The signature must be computed from the exact raw request body; editing the example body invalidates a precomputed signature.")
+add("get", "/api/v1/admin/notifications", "List notifications", "Notifications", "Notification[]", auth=True)
+add("post", "/api/v1/admin/notifications/{id}/retry", "Retry notification", "Notifications", status=204, auth=True, path_vars={"id":"notificationId"})
+
+schemas["WebhookPayload"] = obj({"data": obj({"transaction": obj({"reference": string, "uuid": uuid}, ["reference", "uuid"])}, ["transaction"])}, ["data"])
+
+
+def response_schema(name):
+    if name is None:
+        return None
+    if name.endswith("[]"):
+        return array(ref(name[:-2]))
+    return ref(name)
+
+
+def spec_parameter(name, location, description, required=False):
+    value = {"name": name, "in": location, "description": description, "required": required, "schema": string}
+    if name in ("limit", "offset"):
+        value["schema"] = {"type": "integer", "minimum": 1 if name == "limit" else 0}
+        if name == "limit":
+            value["schema"]["maximum"] = 100
+    if name == "id":
+        value["schema"] = uuid
+    return value
+
+
+paths = {}
+for endpoint in ENDPOINTS:
+    method, path = endpoint["method"], endpoint["path"]
+    operation = {"tags": [endpoint["tag"]], "summary": endpoint["name"], "description": endpoint["description"], "operationId": method + "_" + path.strip("/").replace("/", "_").replace("{", "").replace("}", "").replace("-", "_"), "responses": {}}
+    parameters = []
+    for name in endpoint["path_vars"]:
+        parameters.append(spec_parameter(name, "path", f"{name} path value", True))
+    for name, description in endpoint["query"]:
+        parameters.append(spec_parameter(name, "query", description))
+    for name, description, _ in endpoint["headers"]:
+        parameters.append(spec_parameter(name, "header", description, True))
+    if parameters:
+        operation["parameters"] = parameters
+    if endpoint["auth"]:
+        operation["security"] = [{"adminBearer": []}]
+    if endpoint["body"]:
+        operation["requestBody"] = {"required": True, "content": {"application/json": {"schema": ref(endpoint["body"]), "example": endpoint["example"]}}}
+    if endpoint["binary"] == "image/png":
+        operation["requestBody"] = {"required": True, "description": "Raw image bytes, maximum 5 MiB", "content": {media: {"schema": {"type": "string", "format": "binary"}} for media in ("image/jpeg", "image/png", "image/webp")}}
+    status = str(endpoint["status"])
+    success = {"description": "Success" if status != "204" else "No content"}
+    if endpoint["response"]:
+        success["content"] = {"application/json": {"schema": response_schema(endpoint["response"])}}
+    elif endpoint["binary"] == "response":
+        success["content"] = {media: {"schema": {"type": "string", "format": "binary"}} for media in ("image/jpeg", "image/png", "image/webp")}
+    elif path == "/health":
+        success["content"] = {"text/plain": {"schema": string, "example": "ok"}}
+    elif path.endswith(".json"):
+        success["content"] = {"application/json": {"schema": {"type": "object"}}}
+    operation["responses"][status] = success
+    operation["responses"]["default"] = {"description": "Error", "content": {"application/json": {"schema": ref("Error")}}}
+    paths.setdefault(path, {})[method] = operation
+
+router_paths = set()
+for source in [*sorted((ROOT / "src").glob("*/routes.rs")), ROOT / "src/openapi.rs"]:
+    prefix = "" if source.parent.name == "health" or source.name == "openapi.rs" else "/api/v1"
+    router_paths.update(prefix + path for path in re.findall(r'\.route\(\s*"([^"]+)"', source.read_text()))
+if router_paths != set(paths):
+    missing = sorted(router_paths - set(paths))
+    stale = sorted(set(paths) - router_paths)
+    raise SystemExit(f"OpenAPI/router path mismatch: missing={missing}, stale={stale}")
+
+spec = {
+    "openapi": "3.0.3",
+    "info": {"title": "DC Power Shop API", "version": "0.1.0", "description": "Solar catalog, inventory, guest orders, payments, images, notifications, and admin authentication. Create an admin with `make admin-create EMAIL=you@example.com`. Log in to obtain a bearer token. All money values are integer UGX."},
+    "servers": [{"url": "http://localhost:3000", "description": "Local API"}],
+    "tags": [{"name": tag} for tag in ("System", "Authentication", "Products", "Inventory", "Images", "Orders", "Payments", "Notifications")],
+    "paths": paths,
+    "components": {"securitySchemes": {"adminBearer": {"type": "http", "scheme": "bearer", "bearerFormat": "opaque token"}}, "schemas": schemas},
+}
+
+collection_items = []
+for sequence, endpoint in enumerate(ENDPOINTS, 1):
+    path = endpoint["path"]
+    for key, variable in endpoint["path_vars"].items():
+        path = path.replace("{" + key + "}", "{{" + variable + "}}")
+    request = {"method": endpoint["method"].upper(), "header": [], "url": "{{baseUrl}}" + path, "description": endpoint["description"]}
+    if endpoint["auth"]:
+        request["auth"] = {"type": "bearer", "bearer": [{"key": "token", "value": "{{adminToken}}", "type": "string"}]}
+    else:
+        request["auth"] = {"type": "noauth"}
+    for name, _, variable in endpoint["headers"]:
+        request["header"].append({"key": name, "value": "{{" + variable + "}}", "type": "text"})
+    if endpoint["body"]:
+        request["header"].append({"key": "Content-Type", "value": "application/json", "type": "text"})
+        request["body"] = {"mode": "raw", "raw": json.dumps(endpoint["example"], indent=2)}
+    if endpoint["binary"] == "image/png":
+        request["header"].append({"key": "Content-Type", "value": "image/png", "type": "text"})
+        request["body"] = {"mode": "file", "file": {"src": ""}}
+    item = {"name": endpoint["name"], "request": request, "response": []}
+    if endpoint["script"]:
+        item["event"] = [{"listen": "test", "script": {"type": "text/javascript", "exec": endpoint["script"].splitlines()}}]
+    tag_folder = next((folder for folder in collection_items if folder["name"] == endpoint["tag"]), None)
+    if tag_folder is None:
+        tag_folder = {"name": endpoint["tag"], "item": []}
+        collection_items.append(tag_folder)
+    tag_folder["item"].append(item)
+
+collection = {"info": {"name": "DC Power Shop API", "_postman_id": "50f6d05e-96e6-4661-b31b-d93e0774f982", "description": "Import with the Local environment. Create an admin with the CLI, enter adminEmail/adminPassword in the environment, then run Admin login. Request scripts save the bearer token and created IDs.", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"}, "item": collection_items}
+
+variables = {
+    "baseUrl": "http://localhost:3000",
+    "adminEmail": "you@example.com", "adminPassword": "", "adminToken": "",
+    "productId": "00000000-0000-4000-8000-000000000001", "productSlug": "panel-450",
+    "orderId": "00000000-0000-4000-8000-000000000002", "orderKey": "",
+    "idempotencyKey": "8b72da9c-d751-4459-b5ed-c752dc4d4cb5",
+    "imageId": "00000000-0000-4000-8000-000000000003",
+    "notificationId": "00000000-0000-4000-8000-000000000004",
+    "marzpayTimestamp": "", "marzpaySignature": "",
+    "providerReference": "", "providerTransactionId": "00000000-0000-4000-8000-000000000005",
+}
+environment = {"id": "3d1b7059-3b9c-43e2-96fa-f2f4e2131e1e", "name": "DC Power Local", "values": [{"key": key, "value": value, "enabled": True, "type": "default"} for key, value in variables.items()], "_postman_variable_scope": "environment", "_postman_exported_using": "DC Power API artifact generator"}
+
+for path, value in ((ROOT / "openapi.json", spec), (OUT / "dc-power.postman_collection.json", collection), (OUT / "dc-power.local.postman_environment.json", environment)):
+    content = json.dumps(value, ensure_ascii=False, indent=2) + "\n"
+    if "--check" in sys.argv:
+        if not path.exists() or path.read_text() != content:
+            raise SystemExit(f"Outdated API artifact: {path}. Run make api-artifacts")
+    else:
+        path.write_text(content)

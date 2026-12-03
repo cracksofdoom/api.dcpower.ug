@@ -27,7 +27,7 @@ impl Config {
         let _ = dotenvy::dotenv();
         Ok(Self {
             listen_addr: env::var("LISTEN_ADDR")
-                .unwrap_or_else(|_| "127.0.0.1:3000".into())
+                .unwrap_or_else(|_| "0.0.0.1:3000".into())
                 .parse()?,
             database_url: env::var("DATABASE_URL").context("DATABASE_URL is required")?,
             redis_url: env::var("REDIS_URL").unwrap_or_else(|_| "redis://localhost:56379/".into()),

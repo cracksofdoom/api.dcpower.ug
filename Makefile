@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help up down db-shell redis-shell migrate admin-create run dev check fmt fix test verify ready
+.PHONY: help up down db-shell redis-shell migrate admin-create run dev check fmt fix test api-artifacts verify ready
 
 help:
 	@printf '%s\n' \
@@ -12,6 +12,7 @@ help:
 		'make run          Start the API' \
 		'make dev          Start services, migrate, and run the API' \
 		'make fix          Auto-fix Clippy errors and format the code' \
+		'make api-artifacts  Regenerate OpenAPI and API client files' \
 		'make verify       Format check, Clippy, and tests' \
 		'make ready        Fix, then verify'
 
@@ -52,7 +53,11 @@ fix:
 test:
 	cargo test --workspace
 
+api-artifacts:
+	python3 scripts/generate_api_artifacts.py
+
 verify:
+	python3 scripts/generate_api_artifacts.py --check
 	cargo fmt --check
 	cargo clippy --all-targets -- -D warnings
 	cargo test --workspace

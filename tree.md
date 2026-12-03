@@ -6,6 +6,8 @@
 ├── Dockerfile
 ├── Makefile
 ├── README.md
+├── openapi.json
+├── api-client/      Postman collection and local environment
 ├── compose.yaml
 ├── migrations/
 │   ├── 20261203000001_initial.sql
@@ -18,6 +20,7 @@
     ├── health/         PostgreSQL and Redis health check
     ├── inventory/      Stock adjustments and movement history
     ├── notification/   SMS and email outbox
+    ├── openapi.rs       OpenAPI and Postman artifact routes
     ├── order/          Checkout and order management
     ├── payment/        Payment reconciliation and admin views
     ├── product/        Catalog models and endpoints

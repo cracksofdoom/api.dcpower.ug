@@ -7,8 +7,16 @@ Rust/Axum, PostgreSQL, and Redis API for a solar product catalog, stock manageme
 1. Run `make up` to start PostgreSQL and Redis.
 2. Copy `.env.example` to `.env` and set the database and Redis URLs if needed.
 3. Run `make migrate`, then `make admin-create EMAIL=you@example.com` and enter a password of at least 12 characters at the prompt.
-4. Run `make run`. The server listens on `127.0.0.1:3000` by default. `make dev` starts services, migrates, and runs the API.
+4. Run `make run`. The server listens on `0.0.0.1:3000` by default. `make dev` starts services, migrates, and runs the API.
 5. Check `GET /health`; it verifies PostgreSQL and Redis.
+
+## API specification and test clients
+
+The API serves its OpenAPI 3.0 JSON at `GET /openapi.json`. It also serves the [Postman collection](api-client/dc-power.postman_collection.json) at `GET /postman/collection.json` and the [local environment](api-client/dc-power.local.postman_environment.json) at `GET /postman/environment.json`. The same files can be imported directly from the repository.
+
+In Postman, import the collection and environment JSON files and select **DC Power Local**. In Bruno, use **Import Collection** for the Postman v2.1 collection, then import the Postman environment JSON in the collection's environment settings. Set `adminEmail` and `adminPassword` in the imported environment, then run **Admin login**. Its response script saves `adminToken`; product creation, checkout, and image upload save their IDs for later requests. You can also import `openapi.json` directly as an API specification.
+
+The image upload request needs a PNG file selected as its raw request body. The MarzPay webhook request needs a valid signature computed from the exact body and configured webhook secret; it is included for provider integration testing. Change `idempotencyKey` for each new checkout. Run `make api-artifacts` after changing the endpoint list in `scripts/generate_api_artifacts.py`.
 
 Prices and totals are integer **UGX**. A product's `price` may be `null`; those products cannot be checked out. The API never accepts a client supplied total; checkout reads current product prices and reserves stock inside a transaction. Admin endpoints require `Authorization: Bearer <accessToken>` from admin login. Tokens expire after 24 hours and logout revokes them. Public checkout is for guests and requires a random UUID in `Idempotency-Key`; reuse the same key only when retrying the same order.
 
