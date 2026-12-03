@@ -8,7 +8,7 @@ help:
 		'make db-shell     Open psql in the shop database' \
 		'make redis-shell  Open redis-cli in the shop Redis' \
 		'make migrate      Apply shop migrations' \
-		'make admin-create EMAIL=you@example.com  Create an admin user' \
+		'make admin-create  Prompt for a new admin email and password (or set EMAIL=...)' \
 		'make run          Start the API' \
 		'make dev          Start services, migrate, and run the API' \
 		'make fix          Auto-fix Clippy errors and format the code' \
@@ -32,7 +32,11 @@ migrate:
 	cargo run -- migrate
 
 admin-create:
+ifdef EMAIL
 	cargo run -- admin-create "$(EMAIL)"
+else
+	cargo run -- admin-create
+endif
 
 run:
 	cargo run

@@ -6,7 +6,7 @@ Rust/Axum, PostgreSQL, and Redis API for a solar product catalog, stock manageme
 
 1. Run `make up` to start PostgreSQL and Redis.
 2. Copy `.env.example` to `.env`, set `POSTGRES_PASSWORD` to a private value, and set the same password in `DATABASE_URL` (URL-encode special characters there). Compose reads `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT`, and `REDIS_PORT` from `.env`. Keep `DATABASE_URL` and `REDIS_URL` aligned with those settings. If the PostgreSQL volume already exists, keep its original user and password; changing Compose variables does not update an initialized database.
-3. Run `make migrate`, then `make admin-create EMAIL=you@example.com` and enter a password of at least 12 characters at the prompt.
+3. Run `make migrate`, then `make admin-create` and enter an email and a password of at least 12 characters at the prompts. You can also supply the email with `make admin-create EMAIL=you@example.com`.
 4. Run `make run`. The local `.env.example` listens on `127.0.0.1:5000`; `make dev` starts services, migrates, and runs the API.
 5. Check `GET /health`; it verifies PostgreSQL and Redis.
 

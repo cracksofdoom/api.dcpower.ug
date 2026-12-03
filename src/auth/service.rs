@@ -25,10 +25,18 @@ fn valid_email(email: &str) -> bool {
     email.len() <= 254 && email.contains('@') && !email.chars().any(char::is_whitespace)
 }
 
-pub async fn create_admin(db: &PgPool, email: &str, password: &str) -> anyhow::Result<()> {
+pub fn normalize_admin_email(email: &str) -> anyhow::Result<String> {
     let email = email.trim().to_lowercase();
-    if !valid_email(&email) || password.len() < 12 || password.len() > 1024 {
-        bail!("admin email must be valid and password must be 12 to 1024 characters");
+    if !valid_email(&email) {
+        bail!("admin email is required and must be valid");
+    }
+    Ok(email)
+}
+
+pub async fn create_admin(db: &PgPool, email: &str, password: &str) -> anyhow::Result<()> {
+    let email = normalize_admin_email(email)?;
+    if password.len() < 12 || password.len() > 1024 {
+        bail!("admin password must be 12 to 1024 characters");
     }
     let password = password.to_owned();
     let hash = tokio::task::spawn_blocking(move || {

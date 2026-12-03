@@ -13,7 +13,10 @@ mod product;
 use anyhow::Context;
 use axum::Router;
 use sqlx::PgPool;
-use std::sync::Arc;
+use std::{
+    io::{self, Write},
+    sync::Arc,
+};
 use tower_http::{limit::RequestBodyLimitLayer, trace::TraceLayer};
 
 #[derive(Clone)]
@@ -40,12 +43,27 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     if std::env::args().nth(1).as_deref() == Some("admin-create") {
-        let email = std::env::args()
+        let email = match std::env::args()
             .nth(2)
-            .context("usage: cargo run -- admin-create <email>")?;
+            .filter(|value| !value.trim().is_empty())
+        {
+            Some(email) => email,
+            None => {
+                print!("Admin email: ");
+                io::stdout().flush()?;
+                let mut email = String::new();
+                if io::stdin().read_line(&mut email)? == 0 {
+                    anyhow::bail!(
+                        "admin email is required; use make admin-create EMAIL=you@example.com"
+                    );
+                }
+                email
+            }
+        };
+        let email = auth::normalize_admin_email(&email)?;
         let password = rpassword::prompt_password("Admin password: ")?;
         auth::create_admin(&db, &email, &password).await?;
-        println!("Admin user created: {}", email.trim().to_lowercase());
+        println!("Admin user created: {email}");
         return Ok(());
     }
     let redis = redis::Client::open(config.redis_url.as_str()).context("configure Redis")?;
