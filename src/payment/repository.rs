@@ -1,5 +1,15 @@
+use super::model::PaymentSummary;
 use crate::{AppState, http::ApiError, order::Order};
 use uuid::Uuid;
+
+pub(super) async fn list(
+    state: &AppState,
+    limit: i64,
+    offset: i64,
+) -> Result<Vec<PaymentSummary>, ApiError> {
+    sqlx::query_as("SELECT id AS order_id,payment_method,payment_status,total_ugx,provider_reference,provider_transaction_id,created_at,updated_at FROM orders ORDER BY created_at DESC LIMIT $1 OFFSET $2")
+        .bind(limit).bind(offset).fetch_all(&state.db).await.map_err(ApiError::db)
+}
 
 pub(super) async fn order_id_by_reference(
     state: &AppState,

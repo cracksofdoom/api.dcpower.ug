@@ -1,0 +1,20 @@
+ALTER TABLE products ADD COLUMN slug TEXT;
+UPDATE products SET slug = lower(regexp_replace(name, '[^a-zA-Z0-9]+', '-', 'g')) || '-' || left(id::text, 8);
+ALTER TABLE products ALTER COLUMN slug SET NOT NULL;
+ALTER TABLE products ADD CONSTRAINT products_slug_unique UNIQUE (slug);
+ALTER TABLE products ADD COLUMN brand TEXT NOT NULL DEFAULT '';
+ALTER TABLE products ADD COLUMN summary TEXT NOT NULL DEFAULT '';
+ALTER TABLE products ADD COLUMN old_price_ugx BIGINT CHECK (old_price_ugx > 0);
+ALTER TABLE products ALTER COLUMN price_ugx DROP NOT NULL;
+ALTER TABLE products ADD COLUMN stock_status TEXT NOT NULL DEFAULT 'out_of_stock'
+    CHECK (stock_status IN ('in_stock', 'out_of_stock', 'pre_order'));
+UPDATE products SET stock_status = CASE WHEN stock_quantity > 0 THEN 'in_stock' ELSE 'out_of_stock' END;
+ALTER TABLE products ADD COLUMN features JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE products ADD COLUMN specs JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE products ADD COLUMN images JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE products ADD COLUMN warranty TEXT;
+ALTER TABLE products ADD COLUMN support TEXT;
+ALTER TABLE products ADD COLUMN installation JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE products ADD COLUMN applications JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE products ADD COLUMN payment_options JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE products ADD COLUMN featured BOOLEAN NOT NULL DEFAULT FALSE;

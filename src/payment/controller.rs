@@ -6,7 +6,7 @@ use crate::{
 use axum::{
     Json,
     body::Bytes,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
 };
 use hmac::{Hmac, Mac};
@@ -14,7 +14,35 @@ use serde_json::Value;
 use sha2::Sha256;
 use uuid::Uuid;
 
-use super::{model::WebhookTransaction, repository, service::*};
+use super::{
+    model::{ListQuery, PaymentSummary, WebhookTransaction},
+    repository,
+    service::*,
+};
+
+pub(super) async fn list(
+    State(state): State<AppState>,
+    _admin: Admin,
+    Query(query): Query<ListQuery>,
+) -> Result<Json<Vec<PaymentSummary>>, ApiError> {
+    let limit = query.limit.unwrap_or(50);
+    let offset = query.offset.unwrap_or(0);
+    if !(1..=100).contains(&limit) || offset < 0 {
+        return Err(ApiError::BadRequest("invalid pagination".into()));
+    }
+    repository::list(&state, limit, offset).await.map(Json)
+}
+
+pub(super) async fn get_one(
+    State(state): State<AppState>,
+    _admin: Admin,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Order>, ApiError> {
+    repository::order_by_id(&state, id)
+        .await?
+        .map(Json)
+        .ok_or(ApiError::NotFound)
+}
 pub(super) async fn webhook(
     State(state): State<AppState>,
     headers: HeaderMap,

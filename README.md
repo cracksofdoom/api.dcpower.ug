@@ -1,22 +1,27 @@
 # DC Power solar shop API
 
-Rust/Axum and PostgreSQL API for a solar product catalog, stock management, guest checkout, MTN and Airtel mobile money through MarzPay, cash on delivery, image uploads, and order notifications.
+Rust/Axum, PostgreSQL, and Redis API for a solar product catalog, stock management, guest checkout, MTN and Airtel mobile money through MarzPay, cash on delivery, image uploads, and order notifications.
 
 ## Start locally
 
-1. Run `docker compose up -d db`.
-2. Copy `.env.example` to `.env` and replace `ADMIN_API_KEY` with a random value of at least 32 characters.
-3. Run `cargo run`. Database migrations run at startup. The server listens on `127.0.0.1:3000` by default.
-4. Check `GET /health`.
+1. Run `make up` to start PostgreSQL and Redis.
+2. Copy `.env.example` to `.env` and set the database and Redis URLs if needed.
+3. Run `make migrate`, then `make admin-create EMAIL=you@example.com` and enter a password of at least 12 characters at the prompt.
+4. Run `make run`. The server listens on `127.0.0.1:3000` by default. `make dev` starts services, migrates, and runs the API.
+5. Check `GET /health`; it verifies PostgreSQL and Redis.
 
-Prices and totals are integer **UGX**. The API never accepts a client supplied total; checkout reads current product prices and reserves stock inside a transaction. Admin endpoints require `X-Admin-Key`. Keep that key on a trusted backend, away from browsers. Public checkout is for guests and requires a random UUID in `Idempotency-Key`; reuse the same key only when retrying the same order.
+Prices and totals are integer **UGX**. A product's `price` may be `null`; those products cannot be checked out. The API never accepts a client supplied total; checkout reads current product prices and reserves stock inside a transaction. Admin endpoints require `Authorization: Bearer <accessToken>` from admin login. Tokens expire after 24 hours and logout revokes them. Public checkout is for guests and requires a random UUID in `Idempotency-Key`; reuse the same key only when retrying the same order.
 
 ## Endpoints
 
 | Method | Path | Access | Purpose |
 | --- | --- | --- | --- |
+| POST | `/api/v1/admin/auth/login` | Public | Exchange admin email and password for an access token |
+| GET | `/api/v1/admin/auth/me` | Admin | View current admin user |
+| POST | `/api/v1/admin/auth/logout` | Admin | Revoke current token |
 | GET | `/api/v1/products` | Public | Active products; `category`, `q`, `limit`, `offset` filters |
 | GET | `/api/v1/products/{id}` | Public | Active product |
+| GET | `/api/v1/products/slug/{slug}` | Public | Active product by slug |
 | GET | `/api/v1/admin/products` | Admin | All products, including inactive |
 | POST | `/api/v1/products` | Admin | Create a product |
 | PUT | `/api/v1/products/{id}` | Admin | Replace product details |
@@ -26,8 +31,11 @@ Prices and totals are integer **UGX**. The API never accepts a client supplied t
 | POST | `/api/v1/images` | Admin | Upload raw JPEG, PNG, or WebP bytes with matching `Content-Type`; maximum 5 MiB |
 | GET | `/api/v1/images/{id}` | Public | Image bytes |
 | POST | `/api/v1/orders` | Public | Place an order, reserve stock, request mobile collection if applicable |
+| GET | `/api/v1/orders/{id}` | Order key | Check an order with `X-Order-Key` set to its checkout idempotency UUID |
 | GET | `/api/v1/admin/orders` | Admin | Recent orders |
 | GET | `/api/v1/admin/orders/{id}` | Admin | Order and line items |
+| GET | `/api/v1/admin/payments` | Admin | Paginated payment status for orders |
+| GET | `/api/v1/admin/payments/{id}` | Admin | Payment and order details |
 | POST | `/api/v1/admin/orders/{id}/cancel` | Admin | Cancel and restore stock if payment is not in progress or paid |
 | POST | `/api/v1/admin/orders/{id}/fulfill` | Admin | Mark confirmed order fulfilled |
 | POST | `/api/v1/admin/orders/{id}/payment/initiate` | Admin | Initiate a pending mobile payment |
@@ -39,13 +47,21 @@ Prices and totals are integer **UGX**. The API never accepts a client supplied t
 
 ### Example product and checkout
 
+First log in and set `ADMIN_TOKEN` to the `accessToken` in the response:
+
+```sh
+curl -X POST http://localhost:3000/api/v1/admin/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"you@example.com","password":"your-admin-password"}'
+```
+
 ```sh
 curl -X POST http://localhost:3000/api/v1/products \
-  -H "X-Admin-Key: $ADMIN_API_KEY" -H 'Content-Type: application/json' \
-  -d '{"sku":"PANEL-450","name":"450 W solar panel","description":"Monocrystalline","category":"panels","price_ugx":550000,"active":true}'
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"slug":"panel-450","sku":"PANEL-450","name":"450 W solar panel","brand":"DC Power","category":"Solar Panels & Lighting","price":550000,"stock":{"status":"out_of_stock","quantity":0},"summary":"450 W solar panel","description":"Monocrystalline","specs":[["Power","450 W"]],"images":[]}'
 
 curl -X POST http://localhost:3000/api/v1/admin/products/PRODUCT_UUID/inventory \
-  -H "X-Admin-Key: $ADMIN_API_KEY" -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
   -d '{"delta":10,"reason":"opening stock"}'
 
 curl -X POST http://localhost:3000/api/v1/orders \
@@ -61,8 +77,10 @@ curl -X POST http://localhost:3000/api/v1/orders \
 - Set `MARZPAY_BASE_URL`, `MARZPAY_API_KEY`, `MARZPAY_API_SECRET`, `MARZPAY_WEBHOOK_SECRET`, and a public HTTPS `PUBLIC_BASE_URL` for mobile money. The collection adapter follows the supplied MarzPay example. Callbacks require `X-MarzPay-Timestamp` and `X-MarzPay-Signature: v1=<hex HMAC-SHA256>` over `timestamp + "." + raw body`. The handler checks the timestamp and then fetches provider details before changing an order.
 - Set `SMS_USERNAME`, `SMS_PASSWORD`, and `SMS_SENDER_ID` for EgoSMS. The worker sends the `SendSms` JSON shape from the supplied notification example.
 - Set `MAILGUN_DOMAIN`, `MAILGUN_API_KEY`, and `MAIL_FROM` for order email. SMS and email jobs are written to the database with the order and retried with backoff. Unconfigured channels remain visible in the admin notification list until configured.
-- Uploaded images live in `UPLOAD_DIR`; back up that directory alongside PostgreSQL. Upload an image first, then put its UUID in a product's `image_id`.
+- Uploaded images live in `UPLOAD_DIR`; back up that directory alongside PostgreSQL. Upload an image first, then put its UUID in a product's `imageId`. The product's `images` array can also hold catalog image paths or URLs.
+
+Product responses follow the fields in [products.md](products.md): `slug`, `brand`, `category`, nullable `price` and `oldPrice`, `stock`, `summary`, `features`, `specs`, `images`, `paymentOptions`, and the other optional catalog details. UUID `id` remains the stable reference for inventory and orders. `stock.quantity` reflects the current sellable quantity. `make redis-shell` opens the local Redis CLI; set `REDIS_URL` to use another Redis instance.
 
 ## Code layout
 
-Every feature under `src/` has `model.rs`, `controller.rs`, `routes.rs`, `repository.rs`, and `service.rs`, following the attached `tree.md` module convention. `src/config.rs` loads environment configuration, `src/http.rs` handles API errors and admin authentication, and `migrations/` defines the PostgreSQL schema.
+Active features live under `src/`. `src/auth/` handles admin credentials and Redis backed sessions, `src/config.rs` loads environment configuration, `src/http.rs` handles API errors and admin authentication, and `migrations/` defines the PostgreSQL schema.

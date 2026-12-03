@@ -1,5 +1,7 @@
+mod auth;
 mod config;
 mod file;
+mod health;
 mod http;
 mod inventory;
 mod notification;
@@ -8,7 +10,7 @@ mod payment;
 mod product;
 
 use anyhow::Context;
-use axum::{Router, routing::get};
+use axum::Router;
 use sqlx::PgPool;
 use std::sync::Arc;
 use tower_http::{limit::RequestBodyLimitLayer, trace::TraceLayer};
@@ -18,6 +20,7 @@ pub struct AppState {
     db: PgPool,
     config: Arc<config::Config>,
     client: reqwest::Client,
+    redis: redis::Client,
 }
 
 #[tokio::main]
@@ -32,6 +35,28 @@ async fn main() -> anyhow::Result<()> {
         .await
         .context("connect to PostgreSQL")?;
     sqlx::migrate!().run(&db).await.context("run migrations")?;
+    if std::env::args().nth(1).as_deref() == Some("migrate") {
+        return Ok(());
+    }
+    if std::env::args().nth(1).as_deref() == Some("admin-create") {
+        let email = std::env::args()
+            .nth(2)
+            .context("usage: cargo run -- admin-create <email>")?;
+        let password = rpassword::prompt_password("Admin password: ")?;
+        auth::create_admin(&db, &email, &password).await?;
+        println!("Admin user created: {}", email.trim().to_lowercase());
+        return Ok(());
+    }
+    let redis = redis::Client::open(config.redis_url.as_str()).context("configure Redis")?;
+    let mut redis_connection = redis
+        .get_multiplexed_async_connection()
+        .await
+        .context("connect to Redis")?;
+    let pong: String = redis::cmd("PING")
+        .query_async(&mut redis_connection)
+        .await
+        .context("ping Redis")?;
+    anyhow::ensure!(pong == "PONG", "unexpected Redis PING response");
     tokio::fs::create_dir_all(&config.upload_dir).await?;
     let state = AppState {
         db,
@@ -39,14 +64,16 @@ async fn main() -> anyhow::Result<()> {
         client: reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(15))
             .build()?,
+        redis,
     };
     let worker_state = state.clone();
     tokio::spawn(async move { notification::run_worker(worker_state).await });
     let app = Router::new()
-        .route("/health", get(|| async { "ok" }))
+        .merge(health::routes())
         .nest(
             "/api/v1",
             Router::new()
+                .merge(auth::routes())
                 .merge(product::routes())
                 .merge(inventory::routes())
                 .merge(order::routes())

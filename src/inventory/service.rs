@@ -26,7 +26,7 @@ pub(super) async fn adjust_stock(
         .checked_add(body.delta)
         .filter(|value| *value >= 0)
         .ok_or_else(|| ApiError::Conflict("insufficient stock or quantity overflow".into()))?;
-    sqlx::query("UPDATE products SET stock_quantity=$2,updated_at=now() WHERE id=$1")
+    sqlx::query("UPDATE products SET stock_quantity=$2,stock_status=CASE WHEN $2=0 THEN 'out_of_stock' ELSE 'in_stock' END,updated_at=now() WHERE id=$1")
         .bind(id)
         .bind(next)
         .execute(&mut *tx)

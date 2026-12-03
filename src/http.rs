@@ -6,7 +6,6 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
-use subtle::ConstantTimeEq;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ApiError {
@@ -18,6 +17,8 @@ pub enum ApiError {
     Conflict(String),
     #[error("unauthorized")]
     Unauthorized,
+    #[error("too many login attempts; try again later")]
+    TooManyRequests,
     #[error("service unavailable: {0}")]
     Unavailable(String),
     #[error("internal server error")]
@@ -47,6 +48,7 @@ impl IntoResponse for ApiError {
             Self::NotFound => StatusCode::NOT_FOUND,
             Self::Conflict(_) => StatusCode::CONFLICT,
             Self::Unauthorized => StatusCode::UNAUTHORIZED,
+            Self::TooManyRequests => StatusCode::TOO_MANY_REQUESTS,
             Self::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
             Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
         };
@@ -60,7 +62,7 @@ impl IntoResponse for ApiError {
     }
 }
 
-pub struct Admin;
+pub struct Admin(pub crate::auth::AdminUser);
 
 impl FromRequestParts<AppState> for Admin {
     type Rejection = ApiError;
@@ -68,19 +70,13 @@ impl FromRequestParts<AppState> for Admin {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
-        let supplied = parts
+        let token = parts
             .headers
-            .get("x-admin-key")
+            .get(axum::http::header::AUTHORIZATION)
             .and_then(|v| v.to_str().ok())
-            .unwrap_or("");
-        let expected = state.config.admin_api_key.as_bytes();
-        let valid =
-            supplied.len() == expected.len() && bool::from(supplied.as_bytes().ct_eq(expected));
-        if valid {
-            Ok(Self)
-        } else {
-            Err(ApiError::Unauthorized)
-        }
+            .and_then(|v| v.strip_prefix("Bearer "))
+            .ok_or(ApiError::Unauthorized)?;
+        Ok(Self(crate::auth::authenticate(state, token).await?))
     }
 }
 

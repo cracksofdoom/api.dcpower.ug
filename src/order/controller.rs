@@ -45,14 +45,16 @@ pub(super) async fn create(
     let mut priced = Vec::with_capacity(body.items.len());
     let mut total = 0_i64;
     for item in &body.items {
-        let row = sqlx::query("SELECT sku,name,price_ugx,stock_quantity FROM products WHERE id=$1 AND active FOR UPDATE")
+        let row = sqlx::query("SELECT sku,name,price_ugx,stock_quantity,stock_status FROM products WHERE id=$1 AND active FOR UPDATE")
             .bind(item.product_id).fetch_optional(&mut *tx).await.map_err(ApiError::db)?
             .ok_or_else(|| ApiError::Conflict("product unavailable".into()))?;
         let stock: i64 = row.get("stock_quantity");
-        if stock < item.quantity {
+        if stock < item.quantity || row.get::<String, _>("stock_status") != "in_stock" {
             return Err(ApiError::Conflict("insufficient stock".into()));
         }
-        let price: i64 = row.get("price_ugx");
+        let price: i64 = row
+            .get::<Option<i64>, _>("price_ugx")
+            .ok_or_else(|| ApiError::Conflict("product price is unavailable".into()))?;
         total = total
             .checked_add(
                 price
@@ -103,7 +105,7 @@ pub(super) async fn create(
     }
     for (product_id, quantity, sku, name, price) in priced {
         sqlx::query(
-            "UPDATE products SET stock_quantity=stock_quantity-$2,updated_at=now() WHERE id=$1",
+            "UPDATE products SET stock_quantity=stock_quantity-$2,stock_status=CASE WHEN stock_quantity-$2=0 THEN 'out_of_stock' ELSE stock_status END,updated_at=now() WHERE id=$1",
         )
         .bind(product_id)
         .bind(quantity)
@@ -146,6 +148,29 @@ pub(super) async fn get_one(
     _admin: Admin,
     Path(id): Path<Uuid>,
 ) -> Result<Json<OrderDetail>, ApiError> {
+    detail(&state, id).await.map(Json)
+}
+
+pub(super) async fn get_customer(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+    headers: HeaderMap,
+) -> Result<Json<OrderDetail>, ApiError> {
+    let key = headers
+        .get("x-order-key")
+        .and_then(|value| value.to_str().ok())
+        .filter(|value| Uuid::parse_str(value).is_ok())
+        .ok_or(ApiError::NotFound)?;
+    let matches =
+        sqlx::query_scalar::<_, i32>("SELECT 1 FROM orders WHERE id=$1 AND idempotency_key=$2")
+            .bind(id)
+            .bind(key)
+            .fetch_optional(&state.db)
+            .await
+            .map_err(ApiError::db)?;
+    if matches.is_none() {
+        return Err(ApiError::NotFound);
+    }
     detail(&state, id).await.map(Json)
 }
 
@@ -224,7 +249,7 @@ pub(super) async fn cancel(
         let product_id: Uuid = item.get("product_id");
         let quantity: i64 = item.get("quantity");
         sqlx::query(
-            "UPDATE products SET stock_quantity=stock_quantity+$2,updated_at=now() WHERE id=$1",
+            "UPDATE products SET stock_quantity=stock_quantity+$2,stock_status='in_stock',updated_at=now() WHERE id=$1",
         )
         .bind(product_id)
         .bind(quantity)

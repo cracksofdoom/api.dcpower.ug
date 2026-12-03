@@ -1,0 +1,60 @@
+.DEFAULT_GOAL := help
+.PHONY: help up down db-shell redis-shell migrate admin-create run dev check fmt fix test verify ready
+
+help:
+	@printf '%s\n' \
+		'make up           Start the shop PostgreSQL and Redis services' \
+		'make down         Stop services without deleting data' \
+		'make db-shell     Open psql in the shop database' \
+		'make redis-shell  Open redis-cli in the shop Redis' \
+		'make migrate      Apply shop migrations' \
+		'make admin-create EMAIL=you@example.com  Create an admin user' \
+		'make run          Start the API' \
+		'make dev          Start services, migrate, and run the API' \
+		'make fix          Auto-fix Clippy errors and format the code' \
+		'make verify       Format check, Clippy, and tests' \
+		'make ready        Fix, then verify'
+
+up:
+	docker compose up -d --wait
+
+down:
+	docker compose down
+
+db-shell:
+	docker compose exec db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
+
+redis-shell:
+	docker compose exec redis redis-cli
+
+migrate:
+	cargo run -- migrate
+
+admin-create:
+	cargo run -- admin-create "$(EMAIL)"
+
+run:
+	cargo run
+
+dev: up migrate
+	cargo run
+
+check:
+	cargo check
+
+fmt:
+	cargo fmt
+
+fix:
+	cargo clippy --fix --allow-dirty --allow-staged --all-targets
+	cargo fmt
+
+test:
+	cargo test --workspace
+
+verify:
+	cargo fmt --check
+	cargo clippy --all-targets -- -D warnings
+	cargo test --workspace
+
+ready: fix verify

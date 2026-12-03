@@ -1,9 +1,14 @@
 use crate::AppState;
-use axum::{Router, routing::post};
+use axum::{
+    Router,
+    routing::{get, post},
+};
 
 use super::controller::*;
 pub fn routes() -> Router<AppState> {
     Router::new()
+        .route("/admin/payments", get(list))
+        .route("/admin/payments/{id}", get(get_one))
         .route("/payments/webhooks/marzpay", post(webhook))
         .route("/admin/orders/{id}/payment/refresh", post(refresh))
         .route(
