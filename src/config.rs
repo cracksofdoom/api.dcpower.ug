@@ -1,0 +1,64 @@
+use anyhow::{Context, Result, bail};
+use std::{env, net::SocketAddr, path::PathBuf};
+
+#[derive(Clone)]
+pub struct Config {
+    pub listen_addr: SocketAddr,
+    pub database_url: String,
+    pub admin_api_key: String,
+    pub upload_dir: PathBuf,
+    pub public_base_url: String,
+    pub marzpay_base_url: String,
+    pub marzpay_api_key: Option<String>,
+    pub marzpay_api_secret: Option<String>,
+    pub marzpay_webhook_secret: Option<String>,
+    pub egosms_url: String,
+    pub sms_username: Option<String>,
+    pub sms_password: Option<String>,
+    pub sms_sender_id: String,
+    pub mailgun_base_url: String,
+    pub mailgun_domain: Option<String>,
+    pub mailgun_api_key: Option<String>,
+    pub mail_from: String,
+}
+
+impl Config {
+    pub fn from_env() -> Result<Self> {
+        let _ = dotenvy::dotenv();
+        let admin_api_key = env::var("ADMIN_API_KEY").context("ADMIN_API_KEY is required")?;
+        if admin_api_key.len() < 32 || admin_api_key == "replace-with-a-long-random-secret" {
+            bail!("ADMIN_API_KEY must be a random secret of at least 32 characters");
+        }
+        Ok(Self {
+            listen_addr: env::var("LISTEN_ADDR")
+                .unwrap_or_else(|_| "127.0.0.1:3000".into())
+                .parse()?,
+            database_url: env::var("DATABASE_URL").context("DATABASE_URL is required")?,
+            admin_api_key,
+            upload_dir: env::var("UPLOAD_DIR")
+                .unwrap_or_else(|_| "uploads".into())
+                .into(),
+            public_base_url: env::var("PUBLIC_BASE_URL")
+                .unwrap_or_else(|_| "http://localhost:3000".into()),
+            marzpay_base_url: env::var("MARZPAY_BASE_URL").unwrap_or_default(),
+            marzpay_api_key: optional("MARZPAY_API_KEY"),
+            marzpay_api_secret: optional("MARZPAY_API_SECRET"),
+            marzpay_webhook_secret: optional("MARZPAY_WEBHOOK_SECRET"),
+            egosms_url: env::var("EGOSMS_URL")
+                .unwrap_or_else(|_| "https://www.egosms.co/api/v1/json/".into()),
+            sms_username: optional("SMS_USERNAME"),
+            sms_password: optional("SMS_PASSWORD"),
+            sms_sender_id: env::var("SMS_SENDER_ID").unwrap_or_else(|_| "DCPOWER".into()),
+            mailgun_base_url: env::var("MAILGUN_BASE_URL")
+                .unwrap_or_else(|_| "https://api.mailgun.net".into()),
+            mailgun_domain: optional("MAILGUN_DOMAIN"),
+            mailgun_api_key: optional("MAILGUN_API_KEY"),
+            mail_from: env::var("MAIL_FROM")
+                .unwrap_or_else(|_| "DC Power <orders@example.com>".into()),
+        })
+    }
+}
+
+fn optional(key: &str) -> Option<String> {
+    env::var(key).ok().filter(|value| !value.trim().is_empty())
+}
