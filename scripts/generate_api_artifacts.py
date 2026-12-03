@@ -204,7 +204,7 @@ if router_paths != set(paths):
 spec = {
     "openapi": "3.0.3",
     "info": {"title": "DC Power Shop API", "version": "0.1.0", "description": "Solar catalog, inventory, guest orders, payments, images, notifications, and admin authentication. Create an admin with `make admin-create EMAIL=you@example.com`. Log in to obtain a bearer token. All money values are integer UGX."},
-    "servers": [{"url": "http://localhost:3000", "description": "Local API"}],
+    "servers": [{"url": "http://localhost:5000", "description": "Local API"}],
     "tags": [{"name": tag} for tag in ("System", "Authentication", "Products", "Inventory", "Images", "Orders", "Payments", "Notifications")],
     "paths": paths,
     "components": {"securitySchemes": {"adminBearer": {"type": "http", "scheme": "bearer", "bearerFormat": "opaque token"}}, "schemas": schemas},
@@ -240,7 +240,7 @@ for sequence, endpoint in enumerate(ENDPOINTS, 1):
 collection = {"info": {"name": "DC Power Shop API", "_postman_id": "50f6d05e-96e6-4661-b31b-d93e0774f982", "description": "Import with the Local environment. Create an admin with the CLI, enter adminEmail/adminPassword in the environment, then run Admin login. Request scripts save the bearer token and created IDs.", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"}, "item": collection_items}
 
 variables = {
-    "baseUrl": "http://localhost:3000",
+    "baseUrl": "http://localhost:5000",
     "adminEmail": "you@example.com", "adminPassword": "", "adminToken": "",
     "productId": "00000000-0000-4000-8000-000000000001", "productSlug": "panel-450",
     "orderId": "00000000-0000-4000-8000-000000000002", "orderKey": "",

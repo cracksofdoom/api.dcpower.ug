@@ -5,9 +5,9 @@ Rust/Axum, PostgreSQL, and Redis API for a solar product catalog, stock manageme
 ## Start locally
 
 1. Run `make up` to start PostgreSQL and Redis.
-2. Copy `.env.example` to `.env` and set the database and Redis URLs if needed.
+2. Copy `.env.example` to `.env`, set `POSTGRES_PASSWORD` to a private value, and set the same password in `DATABASE_URL` (URL-encode special characters there). Compose reads `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT`, and `REDIS_PORT` from `.env`. Keep `DATABASE_URL` and `REDIS_URL` aligned with those settings. If the PostgreSQL volume already exists, keep its original user and password; changing Compose variables does not update an initialized database.
 3. Run `make migrate`, then `make admin-create EMAIL=you@example.com` and enter a password of at least 12 characters at the prompt.
-4. Run `make run`. The server listens on `0.0.0.1:3000` by default. `make dev` starts services, migrates, and runs the API.
+4. Run `make run`. The local `.env.example` listens on `127.0.0.1:5000`; `make dev` starts services, migrates, and runs the API.
 5. Check `GET /health`; it verifies PostgreSQL and Redis.
 
 ## API specification and test clients
@@ -58,21 +58,21 @@ Prices and totals are integer **UGX**. A product's `price` may be `null`; those 
 First log in and set `ADMIN_TOKEN` to the `accessToken` in the response:
 
 ```sh
-curl -X POST http://localhost:3000/api/v1/admin/auth/login \
+curl -X POST http://localhost:5000/api/v1/admin/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"email":"you@example.com","password":"your-admin-password"}'
 ```
 
 ```sh
-curl -X POST http://localhost:3000/api/v1/products \
+curl -X POST http://localhost:5000/api/v1/products \
   -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
   -d '{"slug":"panel-450","sku":"PANEL-450","name":"450 W solar panel","brand":"DC Power","category":"Solar Panels & Lighting","price":550000,"stock":{"status":"out_of_stock","quantity":0},"summary":"450 W solar panel","description":"Monocrystalline","specs":[["Power","450 W"]],"images":[]}'
 
-curl -X POST http://localhost:3000/api/v1/admin/products/PRODUCT_UUID/inventory \
+curl -X POST http://localhost:5000/api/v1/admin/products/PRODUCT_UUID/inventory \
   -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
   -d '{"delta":10,"reason":"opening stock"}'
 
-curl -X POST http://localhost:3000/api/v1/orders \
+curl -X POST http://localhost:5000/api/v1/orders \
   -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: 8b72da9c-d751-4459-b5ed-c752dc4d4cb5' \
   -d '{"customer_name":"Amina","customer_email":"amina@example.com","customer_phone":"0772123456","delivery_address":"Kampala","payment_method":"cash_on_delivery","items":[{"product_id":"PRODUCT_UUID","quantity":1}]}'
