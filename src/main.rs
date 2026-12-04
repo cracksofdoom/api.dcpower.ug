@@ -13,6 +13,7 @@ mod order;
 mod password;
 mod payment;
 mod product;
+mod shortner;
 mod token;
 
 use anyhow::Context;
@@ -107,6 +108,7 @@ async fn main() -> anyhow::Result<()> {
     let app = Router::new()
         .merge(health::routes())
         .merge(openapi::routes())
+        .merge(shortner::routes())
         .nest(
             "/api/v1",
             Router::new()

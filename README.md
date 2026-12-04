@@ -64,6 +64,7 @@ Prices and totals are integer **UGX**. A product's `price` may be `null`; those 
 | GET | `/api/v1/admin/receipts/{id}/pdf` | Admin | Download receipt PDF |
 | GET | `/api/v1/me/invoices`, `/api/v1/me/receipts` and `/{id}`, `/{id}/pdf` | Customer | Own issued documents |
 | GET | `/api/v1/documents/{kind}/{id}/pdf?token=...` | Signed link | PDF link delivered by SMS or email |
+| GET | `/s/{code}` | Public | Redirect a short notification link to its signed PDF URL |
 
 ### Example product and checkout
 
@@ -98,6 +99,7 @@ Each order receives an `order_no` such as `ORD-2026-00000001`. Checkout automati
 
 - Set `MARZPAY_BASE_URL`, `MARZPAY_API_KEY`, `MARZPAY_API_SECRET`, `MARZPAY_WEBHOOK_SECRET`, and a public HTTPS `PUBLIC_BASE_URL` for mobile money. The collection adapter follows the supplied MarzPay example. Callbacks require `X-MarzPay-Timestamp` and `X-MarzPay-Signature: v1=<hex HMAC-SHA256>` over `timestamp + "." + raw body`. The handler checks the timestamp and then fetches provider details before changing an order.
 - Set `SMS_USERNAME`, `SMS_PASSWORD`, and `SMS_SENDER_ID` for EgoSMS. The worker sends the `SendSms` JSON shape from the supplied notification example.
+- The API shortens signed PDF links in SMS and email to `/s/{code}` before delivery. Opening that path redirects to the original document. Short links are stored in PostgreSQL and reused on delivery retries. Set `PUBLIC_BASE_URL` to the API's public HTTPS address so customers can open them.
 - Set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USERNAME` to your full Gmail address, `SMTP_PASSWORD` to your Google app password, and `SMTP_FROM` to the sending address. Spaces pasted into the app password are removed before authentication. Restart the API after changing `.env`; configuration is loaded at startup. The notification worker uses Lettre with STARTTLS and includes the PDF attachment in invoice and receipt emails. Creating an order queues an invoice email when a customer email address is supplied; issuing a receipt queues a receipt email. SMS includes the order number and a signed PDF link. Set `PUBLIC_BASE_URL` to the public HTTPS address so phone links work, and configure `BUSINESS_NAME`, `BUSINESS_ADDRESS`, `BUSINESS_PHONE`, `BUSINESS_EMAIL`, and optional `BUSINESS_TIN` for the printed documents. SMS and email jobs are written with the order and retried with backoff. Unconfigured channels remain visible in the admin notification list until configured.
 - Uploaded images live in `UPLOAD_DIR`; back up that directory alongside PostgreSQL. Upload an image first, then put its UUID in a product's `imageId`. The product's `images` array can also hold catalog image paths or URLs.
 

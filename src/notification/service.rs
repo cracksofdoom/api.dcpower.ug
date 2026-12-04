@@ -2,6 +2,7 @@ use crate::{
     AppState,
     document::{self, model::Kind},
     http::ApiError,
+    shortner,
 };
 use lettre::{
     AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor,
@@ -33,8 +34,27 @@ async fn process_one(state: &AppState) -> Result<(), ApiError> {
     let channel: String = row.get("channel");
     let recipient: String = row.get("recipient");
     let subject: String = row.get("subject");
-    let body: String = row.get("body");
+    let original_body: String = row.get("body");
     let attempts: i32 = row.get("attempts");
+    let body = shorten_document_link(&mut tx, &state.config.public_base_url, &original_body).await;
+    let body = match body {
+        Ok(body) => {
+            if body != original_body {
+                sqlx::query("UPDATE notification_outbox SET body=$2 WHERE id=$1")
+                    .bind(id)
+                    .bind(&body)
+                    .execute(&mut *tx)
+                    .await
+                    .map_err(ApiError::db)?;
+            }
+            body
+        }
+        Err(error) => {
+            record_failure(&mut tx, id, attempts, &error).await?;
+            tx.commit().await.map_err(ApiError::db)?;
+            return Ok(());
+        }
+    };
     let result = match channel.as_str() {
         "sms" => send_sms(state, &recipient, &body).await,
         "email" => {
@@ -59,16 +79,50 @@ async fn process_one(state: &AppState) -> Result<(), ApiError> {
                 .bind(id).execute(&mut *tx).await.map_err(ApiError::db)?;
         }
         Err(error) => {
-            let delay = 2_i32
-                .saturating_pow(u32::try_from(attempts.min(10)).unwrap_or(10))
-                .min(3600);
-            sqlx::query("UPDATE notification_outbox SET attempts=attempts+1,next_attempt_at=now()+($2 * interval '1 second'),last_error=$3 WHERE id=$1")
-                .bind(id).bind(delay).bind(error.to_string()).execute(&mut *tx).await.map_err(ApiError::db)?;
-            tracing::warn!(%id, %error, "notification delivery failed");
+            record_failure(&mut tx, id, attempts, &error).await?;
         }
     }
     tx.commit().await.map_err(ApiError::db)?;
     Ok(())
+}
+
+async fn record_failure(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    id: Uuid,
+    attempts: i32,
+    error: &ApiError,
+) -> Result<(), ApiError> {
+    let delay = 2_i32
+        .saturating_pow(u32::try_from(attempts.min(10)).unwrap_or(10))
+        .min(3600);
+    sqlx::query("UPDATE notification_outbox SET attempts=attempts+1,next_attempt_at=now()+($2 * interval '1 second'),last_error=$3 WHERE id=$1")
+        .bind(id).bind(delay).bind(error.to_string()).execute(&mut **tx).await.map_err(ApiError::db)?;
+    tracing::warn!(%id, %error, "notification delivery failed");
+    Ok(())
+}
+
+async fn shorten_document_link(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    public_base_url: &str,
+    body: &str,
+) -> Result<String, ApiError> {
+    let Some((prefix, url)) = document_link(public_base_url, body) else {
+        return Ok(body.to_owned());
+    };
+    let short_url = shortner::service::shorten(tx, url, public_base_url).await?;
+    Ok(format!("{prefix}Download your PDF: {short_url}"))
+}
+
+fn document_link<'a>(public_base_url: &str, body: &'a str) -> Option<(&'a str, &'a str)> {
+    let (prefix, url) = body.rsplit_once("Download your PDF: ")?;
+    let document_prefix = format!(
+        "{}/api/v1/documents/",
+        public_base_url.trim_end_matches('/')
+    );
+    if !url.starts_with(&document_prefix) {
+        return None;
+    }
+    Some((prefix, url))
 }
 
 async fn send_sms(state: &AppState, recipient: &str, body: &str) -> Result<(), ApiError> {
@@ -190,6 +244,26 @@ fn email_message(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn document_link_skips_shortened_delivery_retries() {
+        let base = "https://api.example.com";
+        let original = "Invoice. Download your PDF: https://api.example.com/api/v1/documents/invoices/123/pdf?token=abc";
+        assert_eq!(
+            document_link(base, original),
+            Some((
+                "Invoice. ",
+                "https://api.example.com/api/v1/documents/invoices/123/pdf?token=abc"
+            ))
+        );
+        assert_eq!(
+            document_link(
+                base,
+                "Invoice. Download your PDF: https://api.example.com/s/abc123"
+            ),
+            None
+        );
+    }
 
     #[test]
     fn email_message_includes_pdf_attachment() {
