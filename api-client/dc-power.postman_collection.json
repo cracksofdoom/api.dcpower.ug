@@ -1451,6 +1451,19 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "Open short document link",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/s/{{shortCode}}",
+            "description": "Redirect to the signed PDF URL associated with a notification link.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
         }
       ]
     }

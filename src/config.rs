@@ -43,7 +43,7 @@ impl Config {
                 .unwrap_or_else(|_| "uploads".into())
                 .into(),
             public_base_url: env::var("PUBLIC_BASE_URL")
-                .unwrap_or_else(|_| "http://localhost:3000".into()),
+                .unwrap_or_else(|_| "http://127.0.0.1:3000".into()),
             marzpay_base_url: env::var("MARZPAY_BASE_URL").unwrap_or_default(),
             marzpay_api_key: optional("MARZPAY_API_KEY"),
             marzpay_api_secret: optional("MARZPAY_API_SECRET"),

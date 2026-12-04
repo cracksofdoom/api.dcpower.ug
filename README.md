@@ -7,7 +7,7 @@ Rust/Axum, PostgreSQL, and Redis API for a solar product catalog, stock manageme
 1. Run `make up` to start PostgreSQL and Redis.
 2. Copy `.env.example` to `.env`, set `POSTGRES_PASSWORD` to a private value, and set the same password in `DATABASE_URL` (URL-encode special characters there). Set `JWT_SECRET` to a random value of at least 32 characters. Compose reads `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT`, and `REDIS_PORT` from `.env`. Keep `DATABASE_URL` and `REDIS_URL` aligned with those settings. If the PostgreSQL volume already exists, keep its original user and password; changing Compose variables does not update an initialized database.
 3. Run `make migrate`, then `make admin-create` and enter an email and a password of at least 12 characters at the prompts. You can also supply the email with `make admin-create EMAIL=you@example.com`.
-4. Run `make run`. The local `.env.example` listens on `127.0.0.1:5000`; `make dev` starts services, migrates, and runs the API.
+4. Run `make run`. The local `.env.example` listens on `127.0.0.1:5000` and uses that same address for generated links; `make dev` starts services, migrates, and runs the API.
 5. Check `GET /health`; it verifies PostgreSQL and Redis.
 
 ## API specification and test clients
@@ -71,21 +71,21 @@ Prices and totals are integer **UGX**. A product's `price` may be `null`; those 
 First log in and set `ADMIN_TOKEN` to the `accessToken` in the response:
 
 ```sh
-curl -X POST http://localhost:5000/api/v1/admin/auth/login \
+curl -X POST http://127.0.0.1:5000/api/v1/admin/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"email":"you@example.com","password":"your-admin-password"}'
 ```
 
 ```sh
-curl -X POST http://localhost:5000/api/v1/products \
+curl -X POST http://127.0.0.1:5000/api/v1/products \
   -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
   -d '{"slug":"panel-450","sku":"PANEL-450","name":"450 W solar panel","brand":"DC Power","category":"Solar Panels & Lighting","price":550000,"stock":{"status":"out_of_stock","quantity":0},"summary":"450 W solar panel","description":"Monocrystalline","specs":[["Power","450 W"]],"images":[]}'
 
-curl -X POST http://localhost:5000/api/v1/admin/products/PRODUCT_UUID/inventory \
+curl -X POST http://127.0.0.1:5000/api/v1/admin/products/PRODUCT_UUID/inventory \
   -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
   -d '{"delta":10,"reason":"opening stock"}'
 
-curl -X POST http://localhost:5000/api/v1/orders \
+curl -X POST http://127.0.0.1:5000/api/v1/orders \
   -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: 8b72da9c-d751-4459-b5ed-c752dc4d4cb5' \
   -d '{"customer_name":"Amina","customer_email":"amina@example.com","customer_phone":"0772123456","delivery_address":"Kampala","payment_method":"cash_on_delivery","items":[{"product_id":"PRODUCT_UUID","quantity":1}]}'
@@ -100,6 +100,7 @@ Each order receives an `order_no` such as `ORD-2026-00000001`. Checkout automati
 - Set `MARZPAY_BASE_URL`, `MARZPAY_API_KEY`, `MARZPAY_API_SECRET`, `MARZPAY_WEBHOOK_SECRET`, and a public HTTPS `PUBLIC_BASE_URL` for mobile money. The collection adapter follows the supplied MarzPay example. Callbacks require `X-MarzPay-Timestamp` and `X-MarzPay-Signature: v1=<hex HMAC-SHA256>` over `timestamp + "." + raw body`. The handler checks the timestamp and then fetches provider details before changing an order.
 - Set `SMS_USERNAME`, `SMS_PASSWORD`, and `SMS_SENDER_ID` for EgoSMS. The worker sends the `SendSms` JSON shape from the supplied notification example.
 - The API shortens signed PDF links in SMS and email to `/s/{code}` before delivery. Opening that path redirects to the original document. Short links are stored in PostgreSQL and reused on delivery retries. Set `PUBLIC_BASE_URL` to the API's public HTTPS address so customers can open them.
+- `127.0.0.1` works only on the computer running the API. Before sending links to customers or opening them on another device, set `PUBLIC_BASE_URL` to the API's reachable HTTPS origin and restart the API. Previously sent emails and stored short links keep their original address; generate replacement links for them.
 - Set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USERNAME` to your full Gmail address, `SMTP_PASSWORD` to your Google app password, and `SMTP_FROM` to the sending address. Spaces pasted into the app password are removed before authentication. Restart the API after changing `.env`; configuration is loaded at startup. The notification worker uses Lettre with STARTTLS and includes the PDF attachment in invoice and receipt emails. Creating an order queues an invoice email when a customer email address is supplied; issuing a receipt queues a receipt email. SMS includes the order number and a signed PDF link. Set `PUBLIC_BASE_URL` to the public HTTPS address so phone links work, and configure `BUSINESS_NAME`, `BUSINESS_ADDRESS`, `BUSINESS_PHONE`, `BUSINESS_EMAIL`, and optional `BUSINESS_TIN` for the printed documents. SMS and email jobs are written with the order and retried with backoff. Unconfigured channels remain visible in the admin notification list until configured.
 - Uploaded images live in `UPLOAD_DIR`; back up that directory alongside PostgreSQL. Upload an image first, then put its UUID in a product's `imageId`. The product's `images` array can also hold catalog image paths or URLs.
 

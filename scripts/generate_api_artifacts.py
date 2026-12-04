@@ -170,6 +170,7 @@ add("get", "/api/v1/me/invoices/{id}/pdf", "My invoice PDF", "Customers", auth="
 add("get", "/api/v1/me/receipts", "My receipts", "Customers", "Document[]", auth="customer", query=[("limit", "1 to 100"), ("offset", "Nonnegative offset")])
 add("get", "/api/v1/me/receipts/{id}", "My receipt", "Customers", "DocumentDetail", auth="customer", path_vars={"id":"receiptId"})
 add("get", "/api/v1/me/receipts/{id}/pdf", "My receipt PDF", "Customers", auth="customer", binary="pdf", path_vars={"id":"receiptId"})
+add("get", "/s/{code}", "Open short document link", "Documents", status=307, path_vars={"code": "shortCode"}, description="Redirect to the signed PDF URL associated with a notification link.")
 
 schemas["WebhookPayload"] = obj({"data": obj({"transaction": obj({"reference": string, "uuid": uuid}, ["reference", "uuid"])}, ["transaction"])}, ["data"])
 
@@ -234,7 +235,7 @@ for endpoint in ENDPOINTS:
 
 router_paths = set()
 for source in [*sorted((ROOT / "src").glob("*/routes.rs")), ROOT / "src/openapi.rs"]:
-    prefix = "" if source.parent.name == "health" or source.name == "openapi.rs" else "/api/v1"
+    prefix = "" if source.parent.name in ("health", "shortner") or source.name == "openapi.rs" else "/api/v1"
     router_paths.update(prefix + path for path in re.findall(r'\.route\(\s*"([^"]+)"', source.read_text()))
 if router_paths != set(paths):
     missing = sorted(router_paths - set(paths))
@@ -244,7 +245,7 @@ if router_paths != set(paths):
 spec = {
     "openapi": "3.0.3",
     "info": {"title": "DC Power Shop API", "version": "0.2.0", "description": "Solar catalog, inventory, customer and guest orders, payments, PDF invoices and receipts, and JWT authentication. Create an admin with `make admin-create EMAIL=you@example.com`. All money values are integer UGX. JSON success responses use data; paginated lists also include pagination. Errors use error.code and error.message."},
-    "servers": [{"url": "http://localhost:5000", "description": "Local API"}],
+    "servers": [{"url": "http://127.0.0.1:5000", "description": "Local API"}],
     "tags": [{"name": tag} for tag in ("System", "Authentication", "Customers", "Products", "Inventory", "Images", "Orders", "Payments", "Notifications", "Documents")],
     "paths": paths,
     "components": {"securitySchemes": {"adminBearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}, "customerBearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}}, "schemas": schemas},
@@ -285,7 +286,7 @@ for sequence, endpoint in enumerate(ENDPOINTS, 1):
 collection = {"info": {"name": "DC Power Shop API", "_postman_id": "50f6d05e-96e6-4661-b31b-d93e0774f982", "description": "Import with the Local environment. Create an admin with the CLI, enter admin credentials, then run Admin login. Customers can self-register. Request scripts save JWTs and created IDs. Set a fresh UUID for each new checkout or admin write that uses an Idempotency-Key.", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"}, "item": collection_items}
 
 variables = {
-    "baseUrl": "http://localhost:5000",
+    "baseUrl": "http://127.0.0.1:5000",
     "adminEmail": "you@example.com", "adminPassword": "", "adminToken": "",
     "customerEmail": "customer@example.com", "customerPassword": "", "customerToken": "",
     "adminIdempotencyKey": "",
@@ -293,6 +294,7 @@ variables = {
     "orderId": "00000000-0000-4000-8000-000000000002", "orderKey": "",
     "orderNo": "", "invoiceId": "00000000-0000-4000-8000-000000000006", "receiptId": "00000000-0000-4000-8000-000000000007",
     "documentKind": "invoice", "documentId": "00000000-0000-4000-8000-000000000006", "documentToken": "",
+    "shortCode": "",
     "idempotencyKey": "8b72da9c-d751-4459-b5ed-c752dc4d4cb5",
     "imageId": "00000000-0000-4000-8000-000000000003",
     "notificationId": "00000000-0000-4000-8000-000000000004",

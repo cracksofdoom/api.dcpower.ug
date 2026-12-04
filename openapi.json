@@ -7,7 +7,7 @@
   },
   "servers": [
     {
-      "url": "http://localhost:5000",
+      "url": "http://127.0.0.1:5000",
       "description": "Local API"
     }
   ],
@@ -3506,6 +3506,42 @@
         "security": [
           {
             "customerBearer": []
+          }
+        ]
+      }
+    },
+    "/s/{code}": {
+      "get": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "Open short document link",
+        "description": "Redirect to the signed PDF URL associated with a notification link.",
+        "operationId": "get_s_code",
+        "responses": {
+          "307": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "description": "code path value",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ]
       }
