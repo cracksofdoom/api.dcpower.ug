@@ -111,29 +111,38 @@ async fn send_email(
     body: &str,
     attachment: Option<(String, Vec<u8>)>,
 ) -> Result<(), ApiError> {
-    let sender_email = state
+    let username = state
         .config
-        .sender_email
+        .smtp_username
         .as_deref()
         .ok_or_else(|| ApiError::Unavailable("email not configured".into()))?;
-    let app_password = state
+    let password = state
         .config
-        .app_password
+        .smtp_password
+        .as_deref()
+        .ok_or_else(|| ApiError::Unavailable("email not configured".into()))?;
+    let from = state
+        .config
+        .smtp_from
         .as_deref()
         .ok_or_else(|| ApiError::Unavailable("email not configured".into()))?;
     let message = email_message(
-        sender_email,
+        from,
         &state.config.business_name,
         recipient,
         subject,
         body,
         attachment,
     )?;
-    let transport = AsyncSmtpTransport::<Tokio1Executor>::starttls_relay("smtp.gmail.com")
+    let transport = AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(&state.config.smtp_host)
         .map_err(ApiError::internal)?
+        .port(state.config.smtp_port)
         .credentials(Credentials::new(
-            sender_email.to_owned(),
-            app_password.to_owned(),
+            username.to_owned(),
+            password
+                .chars()
+                .filter(|character| !character.is_whitespace())
+                .collect(),
         ))
         .build();
     transport
@@ -144,7 +153,7 @@ async fn send_email(
 }
 
 fn email_message(
-    sender_email: &str,
+    from: &str,
     sender_name: &str,
     recipient: &str,
     subject: &str,
@@ -153,9 +162,8 @@ fn email_message(
 ) -> Result<Message, ApiError> {
     let sender = Mailbox::new(
         Some(sender_name.to_owned()),
-        sender_email
-            .parse()
-            .map_err(|_| ApiError::Unavailable("invalid SENDER_EMAIL".into()))?,
+        from.parse()
+            .map_err(|_| ApiError::Unavailable("invalid SMTP_FROM".into()))?,
     );
     let recipient: Mailbox = recipient
         .parse()

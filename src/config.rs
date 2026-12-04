@@ -17,8 +17,11 @@ pub struct Config {
     pub sms_username: Option<String>,
     pub sms_password: Option<String>,
     pub sms_sender_id: String,
-    pub sender_email: Option<String>,
-    pub app_password: Option<String>,
+    pub smtp_host: String,
+    pub smtp_port: u16,
+    pub smtp_username: Option<String>,
+    pub smtp_password: Option<String>,
+    pub smtp_from: Option<String>,
     pub business_name: String,
     pub business_address: String,
     pub business_phone: String,
@@ -50,8 +53,14 @@ impl Config {
             sms_username: optional("SMS_USERNAME"),
             sms_password: optional("SMS_PASSWORD"),
             sms_sender_id: env::var("SMS_SENDER_ID").unwrap_or_else(|_| "DCPOWER".into()),
-            sender_email: optional("SENDER_EMAIL"),
-            app_password: optional("APP_PASSWORD"),
+            smtp_host: env::var("SMTP_HOST").unwrap_or_else(|_| "smtp.gmail.com".into()),
+            smtp_port: env::var("SMTP_PORT")
+                .unwrap_or_else(|_| "587".into())
+                .parse()
+                .context("SMTP_PORT must be a valid port number")?,
+            smtp_username: optional("SMTP_USERNAME"),
+            smtp_password: optional("SMTP_PASSWORD"),
+            smtp_from: optional("SMTP_FROM"),
             business_name: env::var("BUSINESS_NAME").unwrap_or_else(|_| "DC Power UG".into()),
             business_address: env::var("BUSINESS_ADDRESS")
                 .unwrap_or_else(|_| "Kampala, Uganda".into()),
