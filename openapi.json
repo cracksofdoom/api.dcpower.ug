@@ -2287,8 +2287,8 @@
         "tags": [
           "Notifications"
         ],
-        "summary": "Retry notification",
-        "description": "Retry notification",
+        "summary": "Retry or resend notification",
+        "description": "Queue an unsent notification now, or resend one that was already delivered. Cancelled orders and void documents cannot be resent. A successful response means queued; delivery happens asynchronously. Use a new Idempotency-Key for each deliberate resend.",
         "operationId": "post_api_v1_admin_notifications_id_retry",
         "responses": {
           "204": {

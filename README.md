@@ -55,7 +55,7 @@ Prices and totals are integer **UGX**. A product's `price` may be `null`; those 
 | POST | `/api/v1/admin/orders/{id}/payment/cash` | Admin | Record cash collected for a cash on delivery order |
 | POST | `/api/v1/payments/webhooks/marzpay` | Signed callback | Verify MarzPay HMAC and reconcile status |
 | GET | `/api/v1/admin/notifications` | Admin | Recent notification attempts |
-| POST | `/api/v1/admin/notifications/{id}/retry` | Admin | Retry an unsent notification |
+| POST | `/api/v1/admin/notifications/{id}/retry` | Admin | Queue an unsent notification now or resend a delivered one; cancelled orders and void documents are excluded. Use a new `Idempotency-Key` for each deliberate resend. |
 | GET / POST | `/api/v1/admin/invoices`, `/api/v1/admin/orders/{order_id}/invoice` | Admin | List or issue invoices |
 | GET, PUT, DELETE | `/api/v1/admin/invoices/{id}` | Admin | Read, edit notes/status, or void invoice |
 | GET | `/api/v1/admin/invoices/{id}/pdf` | Admin | Download invoice PDF |

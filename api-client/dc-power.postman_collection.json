@@ -1086,7 +1086,7 @@
           "response": []
         },
         {
-          "name": "Retry notification",
+          "name": "Retry or resend notification",
           "request": {
             "method": "POST",
             "header": [
@@ -1098,7 +1098,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/v1/admin/notifications/{{notificationId}}/retry",
-            "description": "Retry notification",
+            "description": "Queue an unsent notification now, or resend one that was already delivered. Cancelled orders and void documents cannot be resent. A successful response means queued; delivery happens asynchronously. Use a new Idempotency-Key for each deliberate resend.",
             "auth": {
               "type": "bearer",
               "bearer": [
