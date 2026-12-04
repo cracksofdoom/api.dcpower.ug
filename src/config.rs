@@ -17,10 +17,8 @@ pub struct Config {
     pub sms_username: Option<String>,
     pub sms_password: Option<String>,
     pub sms_sender_id: String,
-    pub mailgun_base_url: String,
-    pub mailgun_domain: Option<String>,
-    pub mailgun_api_key: Option<String>,
-    pub mail_from: String,
+    pub sender_email: Option<String>,
+    pub app_password: Option<String>,
     pub business_name: String,
     pub business_address: String,
     pub business_phone: String,
@@ -52,12 +50,8 @@ impl Config {
             sms_username: optional("SMS_USERNAME"),
             sms_password: optional("SMS_PASSWORD"),
             sms_sender_id: env::var("SMS_SENDER_ID").unwrap_or_else(|_| "DCPOWER".into()),
-            mailgun_base_url: env::var("MAILGUN_BASE_URL")
-                .unwrap_or_else(|_| "https://api.mailgun.net".into()),
-            mailgun_domain: optional("MAILGUN_DOMAIN"),
-            mailgun_api_key: optional("MAILGUN_API_KEY"),
-            mail_from: env::var("MAIL_FROM")
-                .unwrap_or_else(|_| "DC Power <orders@example.com>".into()),
+            sender_email: optional("SENDER_EMAIL"),
+            app_password: optional("APP_PASSWORD"),
             business_name: env::var("BUSINESS_NAME").unwrap_or_else(|_| "DC Power UG".into()),
             business_address: env::var("BUSINESS_ADDRESS")
                 .unwrap_or_else(|_| "Kampala, Uganda".into()),

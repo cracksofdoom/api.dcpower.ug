@@ -3,6 +3,11 @@ use crate::{
     document::{self, model::Kind},
     http::ApiError,
 };
+use lettre::{
+    AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor,
+    message::{Attachment, Mailbox, MultiPart, SinglePart, header::ContentType},
+    transport::smtp::authentication::Credentials,
+};
 use serde_json::{Value, json};
 use sqlx::Row;
 use std::time::Duration;
@@ -106,43 +111,94 @@ async fn send_email(
     body: &str,
     attachment: Option<(String, Vec<u8>)>,
 ) -> Result<(), ApiError> {
-    let domain = state
+    let sender_email = state
         .config
-        .mailgun_domain
+        .sender_email
         .as_deref()
         .ok_or_else(|| ApiError::Unavailable("email not configured".into()))?;
-    let key = state
+    let app_password = state
         .config
-        .mailgun_api_key
+        .app_password
         .as_deref()
         .ok_or_else(|| ApiError::Unavailable("email not configured".into()))?;
-    let mut form = reqwest::multipart::Form::new()
-        .text("from", state.config.mail_from.clone())
-        .text("to", recipient.to_owned())
-        .text("subject", subject.to_owned())
-        .text("text", body.to_owned());
-    if let Some((filename, bytes)) = attachment {
-        let part = reqwest::multipart::Part::bytes(bytes)
-            .file_name(filename)
-            .mime_str("application/pdf")
-            .map_err(ApiError::internal)?;
-        form = form.part("attachment", part);
-    }
-    let response = state
-        .client
-        .post(format!(
-            "{}/v3/{domain}/messages",
-            state.config.mailgun_base_url.trim_end_matches('/')
+    let message = email_message(
+        sender_email,
+        &state.config.business_name,
+        recipient,
+        subject,
+        body,
+        attachment,
+    )?;
+    let transport = AsyncSmtpTransport::<Tokio1Executor>::starttls_relay("smtp.gmail.com")
+        .map_err(ApiError::internal)?
+        .credentials(Credentials::new(
+            sender_email.to_owned(),
+            app_password.to_owned(),
         ))
-        .basic_auth("api", Some(key))
-        .multipart(form)
-        .send()
+        .build();
+    transport
+        .send(message)
         .await
-        .map_err(ApiError::internal)?;
-    if !response.status().is_success() {
-        return Err(ApiError::Unavailable(
-            "email gateway returned an error".into(),
-        ));
-    }
+        .map_err(|error| ApiError::Unavailable(format!("Gmail SMTP delivery failed: {error}")))?;
     Ok(())
+}
+
+fn email_message(
+    sender_email: &str,
+    sender_name: &str,
+    recipient: &str,
+    subject: &str,
+    body: &str,
+    attachment: Option<(String, Vec<u8>)>,
+) -> Result<Message, ApiError> {
+    let sender = Mailbox::new(
+        Some(sender_name.to_owned()),
+        sender_email
+            .parse()
+            .map_err(|_| ApiError::Unavailable("invalid SENDER_EMAIL".into()))?,
+    );
+    let recipient: Mailbox = recipient
+        .parse()
+        .map_err(|_| ApiError::BadRequest("invalid email recipient".into()))?;
+    let message = Message::builder()
+        .from(sender)
+        .to(recipient)
+        .subject(subject);
+    match attachment {
+        Some((filename, bytes)) => {
+            let pdf_type = ContentType::parse("application/pdf").map_err(ApiError::internal)?;
+            message
+                .multipart(
+                    MultiPart::mixed()
+                        .singlepart(SinglePart::plain(body.to_owned()))
+                        .singlepart(Attachment::new(filename).body(bytes, pdf_type)),
+                )
+                .map_err(ApiError::internal)
+        }
+        None => message.body(body.to_owned()).map_err(ApiError::internal),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn email_message_includes_pdf_attachment() {
+        let message = email_message(
+            "shop@gmail.com",
+            "DC Power UG",
+            "customer@example.com",
+            "Your invoice",
+            "Order ORD-2026-00000001",
+            Some(("invoice.pdf".into(), b"%PDF-1.4".to_vec())),
+        )
+        .expect("valid email message");
+        let formatted = String::from_utf8(message.formatted()).expect("MIME message is UTF-8");
+
+        assert!(formatted.contains("multipart/mixed"));
+        assert!(formatted.contains("application/pdf"));
+        assert!(formatted.contains("invoice.pdf"));
+        assert!(formatted.contains("Order ORD-2026-00000001"));
+    }
 }
