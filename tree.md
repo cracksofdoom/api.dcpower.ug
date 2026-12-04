@@ -29,4 +29,4 @@
     └── main.rs         Startup and router composition
 ```
 
-The SQL migrations and project configuration stay at the repository root. Runtime feature code lives under `src/`.
+The SQL migrations and project configuration stay at the repository root. Runtime feature code lives under `src/`.\

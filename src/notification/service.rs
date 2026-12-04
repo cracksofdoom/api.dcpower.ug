@@ -1,27 +1,12 @@
-use super::repository;
-use crate::{AppState, http::ApiError};
+use crate::{
+    AppState,
+    document::{self, model::Kind},
+    http::ApiError,
+};
 use serde_json::{Value, json};
-use sqlx::{Postgres, Row, Transaction};
+use sqlx::Row;
 use std::time::Duration;
 use uuid::Uuid;
-
-pub async fn enqueue_order(
-    tx: &mut Transaction<'_, Postgres>,
-    id: Uuid,
-    phone: &str,
-    email: Option<&str>,
-    total: i64,
-    subject: &str,
-) -> Result<(), ApiError> {
-    let body = format!(
-        "DC Power: {subject} for order {id}. Total UGX {total}. Thank you for shopping with us."
-    );
-    repository::insert(tx, id, "sms", phone, subject, &body).await?;
-    if let Some(email) = email {
-        repository::insert(tx, id, "email", email, subject, &body).await?;
-    }
-    Ok(())
-}
 
 pub async fn run_worker(state: AppState) {
     loop {
@@ -34,7 +19,7 @@ pub async fn run_worker(state: AppState) {
 
 async fn process_one(state: &AppState) -> Result<(), ApiError> {
     let mut tx = state.db.begin().await.map_err(ApiError::db)?;
-    let row = sqlx::query("SELECT id,channel,recipient,subject,body,attempts FROM notification_outbox WHERE sent_at IS NULL AND next_attempt_at <= now() ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1")
+    let row = sqlx::query("SELECT id,channel,recipient,subject,body,attempts,invoice_id,receipt_id FROM notification_outbox WHERE sent_at IS NULL AND cancelled_at IS NULL AND next_attempt_at <= now() ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1")
         .fetch_optional(&mut *tx).await.map_err(ApiError::db)?;
     let Some(row) = row else {
         return Ok(());
@@ -47,7 +32,20 @@ async fn process_one(state: &AppState) -> Result<(), ApiError> {
     let attempts: i32 = row.get("attempts");
     let result = match channel.as_str() {
         "sms" => send_sms(state, &recipient, &body).await,
-        "email" => send_email(state, &recipient, &subject, &body).await,
+        "email" => {
+            async {
+                let attachment = if let Some(document_id) = row.get::<Option<Uuid>, _>("invoice_id")
+                {
+                    Some(document::service::pdf(state, Kind::Invoice, document_id).await?)
+                } else if let Some(document_id) = row.get::<Option<Uuid>, _>("receipt_id") {
+                    Some(document::service::pdf(state, Kind::Receipt, document_id).await?)
+                } else {
+                    None
+                };
+                send_email(state, &recipient, &subject, &body, attachment).await
+            }
+            .await
+        }
         _ => Err(ApiError::BadRequest("unknown notification channel".into())),
     };
     match result {
@@ -106,6 +104,7 @@ async fn send_email(
     recipient: &str,
     subject: &str,
     body: &str,
+    attachment: Option<(String, Vec<u8>)>,
 ) -> Result<(), ApiError> {
     let domain = state
         .config
@@ -117,6 +116,18 @@ async fn send_email(
         .mailgun_api_key
         .as_deref()
         .ok_or_else(|| ApiError::Unavailable("email not configured".into()))?;
+    let mut form = reqwest::multipart::Form::new()
+        .text("from", state.config.mail_from.clone())
+        .text("to", recipient.to_owned())
+        .text("subject", subject.to_owned())
+        .text("text", body.to_owned());
+    if let Some((filename, bytes)) = attachment {
+        let part = reqwest::multipart::Part::bytes(bytes)
+            .file_name(filename)
+            .mime_str("application/pdf")
+            .map_err(ApiError::internal)?;
+        form = form.part("attachment", part);
+    }
     let response = state
         .client
         .post(format!(
@@ -124,12 +135,7 @@ async fn send_email(
             state.config.mailgun_base_url.trim_end_matches('/')
         ))
         .basic_auth("api", Some(key))
-        .form(&[
-            ("from", state.config.mail_from.as_str()),
-            ("to", recipient),
-            ("subject", subject),
-            ("text", body),
-        ])
+        .multipart(form)
         .send()
         .await
         .map_err(ApiError::internal)?;

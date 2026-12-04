@@ -7,6 +7,7 @@ use uuid::Uuid;
 #[derive(Serialize, FromRow)]
 pub(super) struct PaymentSummary {
     pub order_id: Uuid,
+    pub order_no: String,
     pub payment_method: String,
     pub payment_status: String,
     pub total_ugx: i64,

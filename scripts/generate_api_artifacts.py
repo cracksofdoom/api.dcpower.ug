@@ -40,10 +40,14 @@ categories = [
 ]
 
 schemas = {
-    "Error": obj({"error": string}, ["error"]),
+    "Error": obj({"error": obj({"code": string, "message": string}, ["code", "message"])}, ["error"]),
+    "Pagination": obj({"limit": integer, "offset": integer, "total": integer, "has_more": {"type": "boolean"}}, ["limit", "offset", "total", "has_more"]),
     "AdminUser": obj({"id": uuid, "email": {"type": "string", "format": "email"}}, ["id", "email"]),
     "AdminLoginInput": obj({"email": {"type": "string", "format": "email"}, "password": string}, ["email", "password"], additionalProperties=False),
     "AdminLoginOutput": obj({"accessToken": string, "expiresIn": integer, "user": ref("AdminUser")}, ["accessToken", "expiresIn", "user"]),
+    "CustomerUser": obj({"id": uuid, "email": {"type": "string", "format": "email"}, "phone": nullable_string}, ["id", "email", "phone"]),
+    "CustomerRegisterInput": obj({"email": {"type": "string", "format": "email"}, "phone": nullable_string, "password": string}, ["email", "password"], additionalProperties=False),
+    "CustomerLoginOutput": obj({"accessToken": string, "expiresIn": integer, "user": ref("CustomerUser")}, ["accessToken", "expiresIn", "user"]),
     "Stock": obj({"status": {"type": "string", "enum": ["in_stock", "out_of_stock", "pre_order"]}, "quantity": {"type": "integer", "format": "int64", "minimum": 0}}, ["status"], additionalProperties=False),
     "PaymentOption": obj({"name": string, "description": string, "payments": {"type": "integer", "minimum": 1}, "amountPerPayment": {"type": "integer", "format": "int64", "minimum": 1}}, ["name", "description"], additionalProperties=False),
     "SpecPair": {"type": "array", "items": string, "minItems": 2, "maxItems": 2},
@@ -70,7 +74,7 @@ schemas["OrderInput"] = obj({
     "items": array(ref("OrderItemInput")),
 }, ["customer_name", "customer_phone", "delivery_address", "payment_method", "items"], additionalProperties=False)
 order_props = {
-    "id": uuid, "customer_name": string, "customer_email": nullable_string, "customer_phone": string,
+    "id": uuid, "order_no": string, "customer_name": string, "customer_email": nullable_string, "customer_phone": string,
     "delivery_address": string, "payment_method": string, "status": string, "payment_status": string,
     "total_ugx": integer, "provider_reference": nullable_string,
     "provider_transaction_id": nullable_string, "created_at": datetime, "updated_at": datetime,
@@ -78,10 +82,15 @@ order_props = {
 schemas["Order"] = obj(order_props, list(order_props))
 schemas["OrderItem"] = obj({"product_id": uuid, "sku": string, "product_name": string, "quantity": integer, "unit_price_ugx": integer}, ["product_id", "sku", "product_name", "quantity", "unit_price_ugx"])
 schemas["OrderDetail"] = obj({**order_props, "items": array(ref("OrderItem"))}, [*order_props, "items"])
-payment_props = {"order_id": uuid, "payment_method": string, "payment_status": string, "total_ugx": integer, "provider_reference": nullable_string, "provider_transaction_id": nullable_string, "created_at": datetime, "updated_at": datetime}
+payment_props = {"order_id": uuid, "order_no": string, "payment_method": string, "payment_status": string, "total_ugx": integer, "provider_reference": nullable_string, "provider_transaction_id": nullable_string, "created_at": datetime, "updated_at": datetime}
 schemas["PaymentSummary"] = obj(payment_props, list(payment_props))
 schemas["Image"] = obj({"id": uuid, "content_type": string, "size_bytes": integer, "url": string}, ["id", "content_type", "size_bytes", "url"])
-schemas["Notification"] = obj({"id": uuid, "order_id": uuid, "channel": string, "recipient": string, "subject": string, "attempts": {"type": "integer"}, "next_attempt_at": datetime, "sent_at": {"type": "string", "format": "date-time", "nullable": True}, "last_error": nullable_string}, ["id", "order_id", "channel", "recipient", "subject", "attempts", "next_attempt_at"])
+schemas["Notification"] = obj({"id": uuid, "order_id": uuid, "channel": string, "recipient": string, "subject": string, "attempts": {"type": "integer"}, "next_attempt_at": datetime, "sent_at": {"type": "string", "format": "date-time", "nullable": True}, "cancelled_at": {"type": "string", "format": "date-time", "nullable": True}, "last_error": nullable_string}, ["id", "order_id", "channel", "recipient", "subject", "attempts", "next_attempt_at"])
+document_props = {"id": uuid, "order_id": uuid, "order_no": string, "number": string, "status": {"type":"string","enum":["issued","void"]}, "notes": string, "customer_name": string, "customer_email": nullable_string, "customer_phone": string, "delivery_address": string, "payment_method": string, "payment_status": string, "total_ugx": integer, "issued_at": datetime, "updated_at": datetime}
+schemas["Document"] = obj(document_props, list(document_props))
+schemas["DocumentLineItem"] = obj({"sku": string, "product_name": string, "quantity": integer, "unit_price_ugx": integer}, ["sku", "product_name", "quantity", "unit_price_ugx"])
+schemas["DocumentDetail"] = obj({**document_props, "items": array(ref("DocumentLineItem"))}, [*document_props, "items"])
+schemas["DocumentUpdate"] = obj({"notes": string, "status": {"type":"string","enum":["issued","void"]}}, ["notes", "status"], additionalProperties=False)
 
 product_example = {
     "slug": "panel-450", "sku": "PANEL-450", "name": "450 W solar panel",
@@ -108,21 +117,27 @@ add("get", "/health", "Health", "System", description="Checks PostgreSQL and Red
 add("get", "/openapi.json", "OpenAPI specification", "System", description="Download this OpenAPI JSON document.")
 add("get", "/postman/collection.json", "Postman collection", "System", description="Download the Postman v2.1 collection; Bruno can import it too.")
 add("get", "/postman/environment.json", "Postman local environment", "System", description="Download placeholder environment variables for Postman or Bruno.")
-add("post", "/api/v1/admin/auth/login", "Admin login", "Authentication", "AdminLoginOutput", body="AdminLoginInput", example={"email":"{{adminEmail}}", "password":"{{adminPassword}}"}, script="if (pm.response.code === 200) pm.environment.set('adminToken', pm.response.json().accessToken);")
+add("post", "/api/v1/admin/auth/login", "Admin login", "Authentication", "AdminLoginOutput", body="AdminLoginInput", example={"email":"{{adminEmail}}", "password":"{{adminPassword}}"}, script="if (pm.response.code === 200) pm.environment.set('adminToken', pm.response.json().data.accessToken);")
 add("get", "/api/v1/admin/auth/me", "Current admin", "Authentication", "AdminUser", auth=True)
 add("post", "/api/v1/admin/auth/logout", "Admin logout", "Authentication", status=204, auth=True, script="if (pm.response.code === 204) pm.environment.unset('adminToken');")
+add("post", "/api/v1/auth/register", "Register customer", "Customers", "CustomerLoginOutput", 201, "CustomerRegisterInput", {"email":"{{customerEmail}}","phone":"0772123456","password":"{{customerPassword}}"}, script="if (pm.response.code === 201) pm.environment.set('customerToken', pm.response.json().data.accessToken);")
+add("post", "/api/v1/auth/login", "Customer login", "Customers", "CustomerLoginOutput", body="AdminLoginInput", example={"email":"{{customerEmail}}","password":"{{customerPassword}}"}, script="if (pm.response.code === 200) pm.environment.set('customerToken', pm.response.json().data.accessToken);")
+add("get", "/api/v1/auth/me", "Current customer", "Customers", "CustomerUser", auth="customer")
+add("post", "/api/v1/auth/logout", "Customer logout", "Customers", status=204, auth="customer", script="if (pm.response.code === 204) pm.environment.unset('customerToken');")
+add("get", "/api/v1/me/orders", "My orders", "Customers", "Order[]", auth="customer", query=[("limit", "1 to 100"), ("offset", "Nonnegative offset")])
+add("get", "/api/v1/me/orders/{id}", "My order", "Customers", "OrderDetail", auth="customer", path_vars={"id":"orderId"})
 add("get", "/api/v1/products", "List products", "Products", "Product[]", query=[("category", "Filter by catalog category"), ("q", "Search name, SKU, or slug"), ("limit", "1 to 100"), ("offset", "Nonnegative offset")])
-add("post", "/api/v1/products", "Create product", "Products", "Product", 201, "ProductInput", product_example, True, script="if (pm.response.code === 201) pm.environment.set('productId', pm.response.json().id);")
+add("post", "/api/v1/products", "Create product", "Products", "Product", 201, "ProductInput", product_example, True, script="if (pm.response.code === 201) pm.environment.set('productId', pm.response.json().data.id);")
 add("get", "/api/v1/products/slug/{slug}", "Get product by slug", "Products", "Product", path_vars={"slug":"productSlug"})
 add("get", "/api/v1/products/{id}", "Get product by ID", "Products", "Product", path_vars={"id":"productId"})
 add("put", "/api/v1/products/{id}", "Replace product", "Products", "Product", body="ProductInput", example=product_example, auth=True, path_vars={"id":"productId"})
 add("delete", "/api/v1/products/{id}", "Deactivate product", "Products", status=204, auth=True, path_vars={"id":"productId"})
 add("get", "/api/v1/admin/products", "List all products", "Products", "Product[]", auth=True, query=[("category", "Filter by catalog category"), ("q", "Search name, SKU, or slug"), ("limit", "1 to 100"), ("offset", "Nonnegative offset")])
 add("post", "/api/v1/admin/products/{id}/inventory", "Adjust inventory", "Inventory", "InventoryMovement", 201, "InventoryAdjustment", {"delta":10,"reason":"opening stock"}, True, path_vars={"id":"productId"})
-add("get", "/api/v1/admin/products/{id}/inventory", "Inventory history", "Inventory", "InventoryMovement[]", auth=True, path_vars={"id":"productId"})
-add("post", "/api/v1/images", "Upload image", "Images", "Image", 201, auth=True, binary="image/png", description="Send raw JPEG, PNG, or WebP bytes, at most 5 MiB; choose an image file in the client.", script="if (pm.response.code === 201) pm.environment.set('imageId', pm.response.json().id);")
+add("get", "/api/v1/admin/products/{id}/inventory", "Inventory history", "Inventory", "InventoryMovement[]", auth=True, path_vars={"id":"productId"}, query=[("limit", "1 to 100"), ("offset", "Nonnegative offset")])
+add("post", "/api/v1/images", "Upload image", "Images", "Image", 201, auth=True, binary="image/png", description="Send raw JPEG, PNG, or WebP bytes, at most 5 MiB; choose an image file in the client.", script="if (pm.response.code === 201) pm.environment.set('imageId', pm.response.json().data.id);")
 add("get", "/api/v1/images/{id}", "Download image", "Images", status=200, binary="response", path_vars={"id":"imageId"})
-add("post", "/api/v1/orders", "Create order", "Orders", "OrderDetail", 201, "OrderInput", order_example, headers=[("Idempotency-Key", "UUID identifying this checkout; reuse only for retries", "idempotencyKey")], script="if ([200, 201].includes(pm.response.code)) { pm.environment.set('orderId', pm.response.json().id); pm.environment.set('orderKey', pm.environment.get('idempotencyKey')); }")
+add("post", "/api/v1/orders", "Create order", "Orders", "OrderDetail", 201, "OrderInput", order_example, headers=[("Idempotency-Key", "UUID identifying this checkout; reuse only for retries", "idempotencyKey")], description="Place a guest order or send a customer JWT to associate it with the signed-in account. Returns an order number and automatically issues a PDF invoice.", script="if ([200, 201].includes(pm.response.code)) { pm.environment.set('orderId', pm.response.json().data.id); pm.environment.set('orderNo', pm.response.json().data.order_no); pm.environment.set('orderKey', pm.environment.get('idempotencyKey')); }")
 add("get", "/api/v1/orders/{id}", "Get customer order", "Orders", "OrderDetail", headers=[("X-Order-Key", "Checkout idempotency UUID", "orderKey")], path_vars={"id":"orderId"})
 add("get", "/api/v1/admin/orders", "List orders", "Orders", "Order[]", auth=True, query=[("limit", "1 to 100"), ("offset", "Nonnegative offset")])
 add("get", "/api/v1/admin/orders/{id}", "Get admin order", "Orders", "OrderDetail", auth=True, path_vars={"id":"orderId"})
@@ -134,8 +149,27 @@ add("post", "/api/v1/admin/orders/{id}/payment/initiate", "Initiate mobile payme
 add("post", "/api/v1/admin/orders/{id}/payment/refresh", "Refresh payment", "Payments", "Order", auth=True, path_vars={"id":"orderId"})
 add("post", "/api/v1/admin/orders/{id}/payment/cash", "Record cash payment", "Payments", "Order", auth=True, path_vars={"id":"orderId"})
 add("post", "/api/v1/payments/webhooks/marzpay", "MarzPay webhook", "Payments", status=204, body="WebhookPayload", example={"data":{"transaction":{"reference":"{{providerReference}}","uuid":"{{providerTransactionId}}"}}}, headers=[("X-MarzPay-Timestamp", "Unix timestamp within five minutes", "marzpayTimestamp"), ("X-MarzPay-Signature", "v1=<hex HMAC-SHA256 of timestamp + '.' + raw body>", "marzpaySignature")], description="Provider-only callback. The signature must be computed from the exact raw request body; editing the example body invalidates a precomputed signature.")
-add("get", "/api/v1/admin/notifications", "List notifications", "Notifications", "Notification[]", auth=True)
+add("get", "/api/v1/admin/notifications", "List notifications", "Notifications", "Notification[]", auth=True, query=[("limit", "1 to 100"), ("offset", "Nonnegative offset")])
 add("post", "/api/v1/admin/notifications/{id}/retry", "Retry notification", "Notifications", status=204, auth=True, path_vars={"id":"notificationId"})
+add("get", "/api/v1/admin/invoices", "List invoices", "Documents", "Document[]", auth=True, query=[("limit", "1 to 100"), ("offset", "Nonnegative offset")])
+add("get", "/api/v1/admin/invoices/{id}", "Get invoice", "Documents", "DocumentDetail", auth=True, path_vars={"id":"invoiceId"})
+add("put", "/api/v1/admin/invoices/{id}", "Update invoice", "Documents", "DocumentDetail", body="DocumentUpdate", example={"notes":"Thank you for your order","status":"issued"}, auth=True, path_vars={"id":"invoiceId"})
+add("delete", "/api/v1/admin/invoices/{id}", "Void invoice", "Documents", status=204, auth=True, path_vars={"id":"invoiceId"})
+add("get", "/api/v1/admin/invoices/{id}/pdf", "Invoice PDF", "Documents", auth=True, binary="pdf", path_vars={"id":"invoiceId"})
+add("post", "/api/v1/admin/orders/{order_id}/invoice", "Issue invoice", "Documents", "DocumentDetail", 201, auth=True, path_vars={"order_id":"orderId"}, script="if ([200, 201].includes(pm.response.code)) pm.environment.set('invoiceId', pm.response.json().data.id);")
+add("get", "/api/v1/admin/receipts", "List receipts", "Documents", "Document[]", auth=True, query=[("limit", "1 to 100"), ("offset", "Nonnegative offset")])
+add("get", "/api/v1/admin/receipts/{id}", "Get receipt", "Documents", "DocumentDetail", auth=True, path_vars={"id":"receiptId"})
+add("put", "/api/v1/admin/receipts/{id}", "Update receipt", "Documents", "DocumentDetail", body="DocumentUpdate", example={"notes":"Payment received","status":"issued"}, auth=True, path_vars={"id":"receiptId"})
+add("delete", "/api/v1/admin/receipts/{id}", "Void receipt", "Documents", status=204, auth=True, path_vars={"id":"receiptId"})
+add("get", "/api/v1/admin/receipts/{id}/pdf", "Receipt PDF", "Documents", auth=True, binary="pdf", path_vars={"id":"receiptId"})
+add("post", "/api/v1/admin/orders/{order_id}/receipt", "Issue receipt", "Documents", "DocumentDetail", 201, auth=True, path_vars={"order_id":"orderId"}, script="if ([200, 201].includes(pm.response.code)) pm.environment.set('receiptId', pm.response.json().data.id);")
+add("get", "/api/v1/documents/{kind}/{id}/pdf", "Signed document PDF", "Documents", binary="pdf", path_vars={"kind":"documentKind", "id":"documentId"}, query=[("token", "Signed document access token")], description="Download an issued PDF using the signed link sent by SMS or email.")
+add("get", "/api/v1/me/invoices", "My invoices", "Customers", "Document[]", auth="customer", query=[("limit", "1 to 100"), ("offset", "Nonnegative offset")])
+add("get", "/api/v1/me/invoices/{id}", "My invoice", "Customers", "DocumentDetail", auth="customer", path_vars={"id":"invoiceId"})
+add("get", "/api/v1/me/invoices/{id}/pdf", "My invoice PDF", "Customers", auth="customer", binary="pdf", path_vars={"id":"invoiceId"})
+add("get", "/api/v1/me/receipts", "My receipts", "Customers", "Document[]", auth="customer", query=[("limit", "1 to 100"), ("offset", "Nonnegative offset")])
+add("get", "/api/v1/me/receipts/{id}", "My receipt", "Customers", "DocumentDetail", auth="customer", path_vars={"id":"receiptId"})
+add("get", "/api/v1/me/receipts/{id}/pdf", "My receipt PDF", "Customers", auth="customer", binary="pdf", path_vars={"id":"receiptId"})
 
 schemas["WebhookPayload"] = obj({"data": obj({"transaction": obj({"reference": string, "uuid": uuid}, ["reference", "uuid"])}, ["transaction"])}, ["data"])
 
@@ -144,8 +178,8 @@ def response_schema(name):
     if name is None:
         return None
     if name.endswith("[]"):
-        return array(ref(name[:-2]))
-    return ref(name)
+        return obj({"data": array(ref(name[:-2])), "pagination": ref("Pagination")}, ["data", "pagination"])
+    return obj({"data": ref(name)}, ["data"])
 
 
 def spec_parameter(name, location, description, required=False):
@@ -154,8 +188,10 @@ def spec_parameter(name, location, description, required=False):
         value["schema"] = {"type": "integer", "minimum": 1 if name == "limit" else 0}
         if name == "limit":
             value["schema"]["maximum"] = 100
-    if name == "id":
+    if name in ("id", "order_id"):
         value["schema"] = uuid
+    if name == "token":
+        value["required"] = True
     return value
 
 
@@ -173,7 +209,9 @@ for endpoint in ENDPOINTS:
     if parameters:
         operation["parameters"] = parameters
     if endpoint["auth"]:
-        operation["security"] = [{"adminBearer": []}]
+        operation["security"] = [{"customerBearer": []}] if endpoint["auth"] == "customer" else [{"adminBearer": []}]
+    if endpoint["auth"] is True and method in ("post", "put", "delete", "patch"):
+        parameters.append(spec_parameter("Idempotency-Key", "header", "Optional UUID for retry-safe admin writes"))
     if endpoint["body"]:
         operation["requestBody"] = {"required": True, "content": {"application/json": {"schema": ref(endpoint["body"]), "example": endpoint["example"]}}}
     if endpoint["binary"] == "image/png":
@@ -184,6 +222,8 @@ for endpoint in ENDPOINTS:
         success["content"] = {"application/json": {"schema": response_schema(endpoint["response"])}}
     elif endpoint["binary"] == "response":
         success["content"] = {media: {"schema": {"type": "string", "format": "binary"}} for media in ("image/jpeg", "image/png", "image/webp")}
+    elif endpoint["binary"] == "pdf":
+        success["content"] = {"application/pdf": {"schema": {"type": "string", "format": "binary"}}}
     elif path == "/health":
         success["content"] = {"text/plain": {"schema": string, "example": "ok"}}
     elif path.endswith(".json"):
@@ -203,11 +243,11 @@ if router_paths != set(paths):
 
 spec = {
     "openapi": "3.0.3",
-    "info": {"title": "DC Power Shop API", "version": "0.1.0", "description": "Solar catalog, inventory, guest orders, payments, images, notifications, and admin authentication. Create an admin with `make admin-create EMAIL=you@example.com`. Log in to obtain a bearer token. All money values are integer UGX."},
+    "info": {"title": "DC Power Shop API", "version": "0.2.0", "description": "Solar catalog, inventory, customer and guest orders, payments, PDF invoices and receipts, and JWT authentication. Create an admin with `make admin-create EMAIL=you@example.com`. All money values are integer UGX. JSON success responses use data; paginated lists also include pagination. Errors use error.code and error.message."},
     "servers": [{"url": "http://localhost:5000", "description": "Local API"}],
-    "tags": [{"name": tag} for tag in ("System", "Authentication", "Products", "Inventory", "Images", "Orders", "Payments", "Notifications")],
+    "tags": [{"name": tag} for tag in ("System", "Authentication", "Customers", "Products", "Inventory", "Images", "Orders", "Payments", "Notifications", "Documents")],
     "paths": paths,
-    "components": {"securitySchemes": {"adminBearer": {"type": "http", "scheme": "bearer", "bearerFormat": "opaque token"}}, "schemas": schemas},
+    "components": {"securitySchemes": {"adminBearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}, "customerBearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}}, "schemas": schemas},
 }
 
 collection_items = []
@@ -217,9 +257,14 @@ for sequence, endpoint in enumerate(ENDPOINTS, 1):
         path = path.replace("{" + key + "}", "{{" + variable + "}}")
     request = {"method": endpoint["method"].upper(), "header": [], "url": "{{baseUrl}}" + path, "description": endpoint["description"]}
     if endpoint["auth"]:
-        request["auth"] = {"type": "bearer", "bearer": [{"key": "token", "value": "{{adminToken}}", "type": "string"}]}
+        token_variable = "customerToken" if endpoint["auth"] == "customer" else "adminToken"
+        request["auth"] = {"type": "bearer", "bearer": [{"key": "token", "value": "{{" + token_variable + "}}", "type": "string"}]}
+        if endpoint["auth"] is True and endpoint["method"] in ("post", "put", "delete", "patch"):
+            request["header"].append({"key": "Idempotency-Key", "value": "{{adminIdempotencyKey}}", "type": "text", "disabled": True})
     else:
         request["auth"] = {"type": "noauth"}
+    if endpoint["query"] and any(name == "token" for name, _ in endpoint["query"]):
+        request["url"] += "?token={{documentToken}}"
     for name, _, variable in endpoint["headers"]:
         request["header"].append({"key": name, "value": "{{" + variable + "}}", "type": "text"})
     if endpoint["body"]:
@@ -237,13 +282,17 @@ for sequence, endpoint in enumerate(ENDPOINTS, 1):
         collection_items.append(tag_folder)
     tag_folder["item"].append(item)
 
-collection = {"info": {"name": "DC Power Shop API", "_postman_id": "50f6d05e-96e6-4661-b31b-d93e0774f982", "description": "Import with the Local environment. Create an admin with the CLI, enter adminEmail/adminPassword in the environment, then run Admin login. Request scripts save the bearer token and created IDs.", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"}, "item": collection_items}
+collection = {"info": {"name": "DC Power Shop API", "_postman_id": "50f6d05e-96e6-4661-b31b-d93e0774f982", "description": "Import with the Local environment. Create an admin with the CLI, enter admin credentials, then run Admin login. Customers can self-register. Request scripts save JWTs and created IDs. Set a fresh UUID for each new checkout or admin write that uses an Idempotency-Key.", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"}, "item": collection_items}
 
 variables = {
     "baseUrl": "http://localhost:5000",
     "adminEmail": "you@example.com", "adminPassword": "", "adminToken": "",
+    "customerEmail": "customer@example.com", "customerPassword": "", "customerToken": "",
+    "adminIdempotencyKey": "",
     "productId": "00000000-0000-4000-8000-000000000001", "productSlug": "panel-450",
     "orderId": "00000000-0000-4000-8000-000000000002", "orderKey": "",
+    "orderNo": "", "invoiceId": "00000000-0000-4000-8000-000000000006", "receiptId": "00000000-0000-4000-8000-000000000007",
+    "documentKind": "invoice", "documentId": "00000000-0000-4000-8000-000000000006", "documentToken": "",
     "idempotencyKey": "8b72da9c-d751-4459-b5ed-c752dc4d4cb5",
     "imageId": "00000000-0000-4000-8000-000000000003",
     "notificationId": "00000000-0000-4000-8000-000000000004",

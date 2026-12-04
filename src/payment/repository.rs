@@ -7,7 +7,7 @@ pub(super) async fn list(
     limit: i64,
     offset: i64,
 ) -> Result<Vec<PaymentSummary>, ApiError> {
-    sqlx::query_as("SELECT id AS order_id,payment_method,payment_status,total_ugx,provider_reference,provider_transaction_id,created_at,updated_at FROM orders ORDER BY created_at DESC LIMIT $1 OFFSET $2")
+    sqlx::query_as("SELECT id AS order_id,order_no,payment_method,payment_status,total_ugx,provider_reference,provider_transaction_id,created_at,updated_at FROM orders ORDER BY created_at DESC LIMIT $1 OFFSET $2")
         .bind(limit).bind(offset).fetch_all(&state.db).await.map_err(ApiError::db)
 }
 

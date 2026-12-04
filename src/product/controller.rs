@@ -1,6 +1,6 @@
 use crate::{
     AppState,
-    http::{Admin, ApiError},
+    http::{Admin, ApiError, Page, page_args},
 };
 use axum::{
     Json,
@@ -13,16 +13,22 @@ use super::{model::*, repository::*};
 pub(super) async fn list(
     State(state): State<AppState>,
     Query(query): Query<ProductQuery>,
-) -> Result<Json<Vec<Product>>, ApiError> {
-    fetch_list(&state, query, false).await.map(Json)
+) -> Result<Json<Page<Product>>, ApiError> {
+    let (limit, offset) = page_args(query.limit, query.offset)?;
+    let total = count_list(&state, &query, false).await?;
+    let data = fetch_list(&state, query, false).await?;
+    Ok(Json(Page::new(data, limit, offset, total)))
 }
 
 pub(super) async fn list_all(
     State(state): State<AppState>,
     _admin: Admin,
     Query(query): Query<ProductQuery>,
-) -> Result<Json<Vec<Product>>, ApiError> {
-    fetch_list(&state, query, true).await.map(Json)
+) -> Result<Json<Page<Product>>, ApiError> {
+    let (limit, offset) = page_args(query.limit, query.offset)?;
+    let total = count_list(&state, &query, true).await?;
+    let data = fetch_list(&state, query, true).await?;
+    Ok(Json(Page::new(data, limit, offset, total)))
 }
 
 pub(super) async fn get_one(

@@ -42,6 +42,7 @@ pub(super) struct OrderItemInput {
 #[derive(Serialize, FromRow)]
 pub struct Order {
     pub id: Uuid,
+    pub order_no: String,
     #[serde(skip_serializing)]
     pub request_hash: String,
     pub customer_name: String,

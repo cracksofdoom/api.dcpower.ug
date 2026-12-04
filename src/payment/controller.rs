@@ -1,6 +1,6 @@
 use crate::{
     AppState,
-    http::{Admin, ApiError},
+    http::{Admin, ApiError, Page, page_args},
     order::Order,
 };
 use axum::{
@@ -24,13 +24,14 @@ pub(super) async fn list(
     State(state): State<AppState>,
     _admin: Admin,
     Query(query): Query<ListQuery>,
-) -> Result<Json<Vec<PaymentSummary>>, ApiError> {
-    let limit = query.limit.unwrap_or(50);
-    let offset = query.offset.unwrap_or(0);
-    if !(1..=100).contains(&limit) || offset < 0 {
-        return Err(ApiError::BadRequest("invalid pagination".into()));
-    }
-    repository::list(&state, limit, offset).await.map(Json)
+) -> Result<Json<Page<PaymentSummary>>, ApiError> {
+    let (limit, offset) = page_args(query.limit, query.offset)?;
+    let total: i64 = sqlx::query_scalar("SELECT count(*) FROM orders")
+        .fetch_one(&state.db)
+        .await
+        .map_err(ApiError::db)?;
+    let data = repository::list(&state, limit, offset).await?;
+    Ok(Json(Page::new(data, limit, offset, total)))
 }
 
 pub(super) async fn get_one(

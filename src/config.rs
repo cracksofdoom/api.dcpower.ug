@@ -6,6 +6,7 @@ pub struct Config {
     pub listen_addr: SocketAddr,
     pub database_url: String,
     pub redis_url: String,
+    pub jwt_secret: Option<String>,
     pub upload_dir: PathBuf,
     pub public_base_url: String,
     pub marzpay_base_url: String,
@@ -20,6 +21,11 @@ pub struct Config {
     pub mailgun_domain: Option<String>,
     pub mailgun_api_key: Option<String>,
     pub mail_from: String,
+    pub business_name: String,
+    pub business_address: String,
+    pub business_phone: String,
+    pub business_email: String,
+    pub business_tin: Option<String>,
 }
 
 impl Config {
@@ -31,6 +37,7 @@ impl Config {
                 .parse()?,
             database_url: env::var("DATABASE_URL").context("DATABASE_URL is required")?,
             redis_url: env::var("REDIS_URL").unwrap_or_else(|_| "redis://localhost:56379/".into()),
+            jwt_secret: optional("JWT_SECRET"),
             upload_dir: env::var("UPLOAD_DIR")
                 .unwrap_or_else(|_| "uploads".into())
                 .into(),
@@ -51,6 +58,12 @@ impl Config {
             mailgun_api_key: optional("MAILGUN_API_KEY"),
             mail_from: env::var("MAIL_FROM")
                 .unwrap_or_else(|_| "DC Power <orders@example.com>".into()),
+            business_name: env::var("BUSINESS_NAME").unwrap_or_else(|_| "DC Power UG".into()),
+            business_address: env::var("BUSINESS_ADDRESS")
+                .unwrap_or_else(|_| "Kampala, Uganda".into()),
+            business_phone: env::var("BUSINESS_PHONE").unwrap_or_default(),
+            business_email: env::var("BUSINESS_EMAIL").unwrap_or_default(),
+            business_tin: optional("BUSINESS_TIN"),
         })
     }
 }

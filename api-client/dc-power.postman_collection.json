@@ -2,7 +2,7 @@
   "info": {
     "name": "DC Power Shop API",
     "_postman_id": "50f6d05e-96e6-4661-b31b-d93e0774f982",
-    "description": "Import with the Local environment. Create an admin with the CLI, enter adminEmail/adminPassword in the environment, then run Admin login. Request scripts save the bearer token and created IDs.",
+    "description": "Import with the Local environment. Create an admin with the CLI, enter admin credentials, then run Admin login. Customers can self-register. Request scripts save JWTs and created IDs. Set a fresh UUID for each new checkout or admin write that uses an Idempotency-Key.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -94,7 +94,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (pm.response.code === 200) pm.environment.set('adminToken', pm.response.json().accessToken);"
+                  "if (pm.response.code === 200) pm.environment.set('adminToken', pm.response.json().data.accessToken);"
                 ]
               }
             }
@@ -124,7 +124,14 @@
           "name": "Admin logout",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{adminIdempotencyKey}}",
+                "type": "text",
+                "disabled": true
+              }
+            ],
             "url": "{{baseUrl}}/api/v1/admin/auth/logout",
             "description": "Admin logout",
             "auth": {
@@ -154,6 +161,290 @@
       ]
     },
     {
+      "name": "Customers",
+      "item": [
+        {
+          "name": "Register customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/register",
+            "description": "Register customer",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"phone\": \"0772123456\",\n  \"password\": \"{{customerPassword}}\"\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) pm.environment.set('customerToken', pm.response.json().data.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customer login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "description": "Customer login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"{{customerPassword}}\"\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) pm.environment.set('customerToken', pm.response.json().data.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Current customer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/me",
+            "description": "Current customer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Customer logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/logout",
+            "description": "Customer logout",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 204) pm.environment.unset('customerToken');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My orders",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/me/orders",
+            "description": "My orders",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "My order",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/me/orders/{{orderId}}",
+            "description": "My order",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "My invoices",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/me/invoices",
+            "description": "My invoices",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "My invoice",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/me/invoices/{{invoiceId}}",
+            "description": "My invoice",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "My invoice PDF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/me/invoices/{{invoiceId}}/pdf",
+            "description": "My invoice PDF",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "My receipts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/me/receipts",
+            "description": "My receipts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "My receipt",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/me/receipts/{{receiptId}}",
+            "description": "My receipt",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "My receipt PDF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/me/receipts/{{receiptId}}/pdf",
+            "description": "My receipt PDF",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Products",
       "item": [
         {
@@ -174,6 +465,12 @@
           "request": {
             "method": "POST",
             "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{adminIdempotencyKey}}",
+                "type": "text",
+                "disabled": true
+              },
               {
                 "key": "Content-Type",
                 "value": "application/json",
@@ -204,7 +501,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (pm.response.code === 201) pm.environment.set('productId', pm.response.json().id);"
+                  "if (pm.response.code === 201) pm.environment.set('productId', pm.response.json().data.id);"
                 ]
               }
             }
@@ -242,6 +539,12 @@
             "method": "PUT",
             "header": [
               {
+                "key": "Idempotency-Key",
+                "value": "{{adminIdempotencyKey}}",
+                "type": "text",
+                "disabled": true
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json",
                 "type": "text"
@@ -270,7 +573,14 @@
           "name": "Deactivate product",
           "request": {
             "method": "DELETE",
-            "header": [],
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{adminIdempotencyKey}}",
+                "type": "text",
+                "disabled": true
+              }
+            ],
             "url": "{{baseUrl}}/api/v1/products/{{productId}}",
             "description": "Deactivate product",
             "auth": {
@@ -316,6 +626,12 @@
           "request": {
             "method": "POST",
             "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{adminIdempotencyKey}}",
+                "type": "text",
+                "disabled": true
+              },
               {
                 "key": "Content-Type",
                 "value": "application/json",
@@ -372,6 +688,12 @@
             "method": "POST",
             "header": [
               {
+                "key": "Idempotency-Key",
+                "value": "{{adminIdempotencyKey}}",
+                "type": "text",
+                "disabled": true
+              },
+              {
                 "key": "Content-Type",
                 "value": "image/png",
                 "type": "text"
@@ -403,7 +725,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (pm.response.code === 201) pm.environment.set('imageId', pm.response.json().id);"
+                  "if (pm.response.code === 201) pm.environment.set('imageId', pm.response.json().data.id);"
                 ]
               }
             }
@@ -444,7 +766,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/v1/orders",
-            "description": "Create order",
+            "description": "Place a guest order or send a customer JWT to associate it with the signed-in account. Returns an order number and automatically issues a PDF invoice.",
             "auth": {
               "type": "noauth"
             },
@@ -460,7 +782,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if ([200, 201].includes(pm.response.code)) { pm.environment.set('orderId', pm.response.json().id); pm.environment.set('orderKey', pm.environment.get('idempotencyKey')); }"
+                  "if ([200, 201].includes(pm.response.code)) { pm.environment.set('orderId', pm.response.json().data.id); pm.environment.set('orderNo', pm.response.json().data.order_no); pm.environment.set('orderKey', pm.environment.get('idempotencyKey')); }"
                 ]
               }
             }
@@ -529,7 +851,14 @@
           "name": "Fulfill order",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{adminIdempotencyKey}}",
+                "type": "text",
+                "disabled": true
+              }
+            ],
             "url": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/fulfill",
             "description": "Fulfill order",
             "auth": {
@@ -549,7 +878,14 @@
           "name": "Cancel order",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{adminIdempotencyKey}}",
+                "type": "text",
+                "disabled": true
+              }
+            ],
             "url": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/cancel",
             "description": "Cancel order",
             "auth": {
@@ -614,7 +950,14 @@
           "name": "Initiate mobile payment",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{adminIdempotencyKey}}",
+                "type": "text",
+                "disabled": true
+              }
+            ],
             "url": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/payment/initiate",
             "description": "Initiate mobile payment",
             "auth": {
@@ -634,7 +977,14 @@
           "name": "Refresh payment",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{adminIdempotencyKey}}",
+                "type": "text",
+                "disabled": true
+              }
+            ],
             "url": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/payment/refresh",
             "description": "Refresh payment",
             "auth": {
@@ -654,7 +1004,14 @@
           "name": "Record cash payment",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{adminIdempotencyKey}}",
+                "type": "text",
+                "disabled": true
+              }
+            ],
             "url": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/payment/cash",
             "description": "Record cash payment",
             "auth": {
@@ -732,7 +1089,14 @@
           "name": "Retry notification",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{adminIdempotencyKey}}",
+                "type": "text",
+                "disabled": true
+              }
+            ],
             "url": "{{baseUrl}}/api/v1/admin/notifications/{{notificationId}}/retry",
             "description": "Retry notification",
             "auth": {
@@ -744,6 +1108,346 @@
                   "type": "string"
                 }
               ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Documents",
+      "item": [
+        {
+          "name": "List invoices",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/invoices",
+            "description": "List invoices",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get invoice",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/invoices/{{invoiceId}}",
+            "description": "Get invoice",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update invoice",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{adminIdempotencyKey}}",
+                "type": "text",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/invoices/{{invoiceId}}",
+            "description": "Update invoice",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notes\": \"Thank you for your order\",\n  \"status\": \"issued\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Void invoice",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{adminIdempotencyKey}}",
+                "type": "text",
+                "disabled": true
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/invoices/{{invoiceId}}",
+            "description": "Void invoice",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Invoice PDF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/invoices/{{invoiceId}}/pdf",
+            "description": "Invoice PDF",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Issue invoice",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{adminIdempotencyKey}}",
+                "type": "text",
+                "disabled": true
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/invoice",
+            "description": "Issue invoice",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([200, 201].includes(pm.response.code)) pm.environment.set('invoiceId', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List receipts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/receipts",
+            "description": "List receipts",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get receipt",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/receipts/{{receiptId}}",
+            "description": "Get receipt",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update receipt",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{adminIdempotencyKey}}",
+                "type": "text",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/receipts/{{receiptId}}",
+            "description": "Update receipt",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notes\": \"Payment received\",\n  \"status\": \"issued\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Void receipt",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{adminIdempotencyKey}}",
+                "type": "text",
+                "disabled": true
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/receipts/{{receiptId}}",
+            "description": "Void receipt",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Receipt PDF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/receipts/{{receiptId}}/pdf",
+            "description": "Receipt PDF",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Issue receipt",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{adminIdempotencyKey}}",
+                "type": "text",
+                "disabled": true
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/receipt",
+            "description": "Issue receipt",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if ([200, 201].includes(pm.response.code)) pm.environment.set('receiptId', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Signed document PDF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/documents/{{documentKind}}/{{documentId}}/pdf?token={{documentToken}}",
+            "description": "Download an issued PDF using the signed link sent by SMS or email.",
+            "auth": {
+              "type": "noauth"
             }
           },
           "response": []

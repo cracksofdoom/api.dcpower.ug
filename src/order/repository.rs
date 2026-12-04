@@ -2,7 +2,7 @@ use crate::{AppState, http::ApiError};
 use uuid::Uuid;
 
 use super::model::*;
-pub(super) async fn detail(state: &AppState, id: Uuid) -> Result<OrderDetail, ApiError> {
+pub(crate) async fn detail(state: &AppState, id: Uuid) -> Result<OrderDetail, ApiError> {
     let order = sqlx::query_as::<_, Order>("SELECT * FROM orders WHERE id=$1")
         .bind(id)
         .fetch_optional(&state.db)

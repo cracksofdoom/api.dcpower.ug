@@ -1,14 +1,14 @@
 use super::{
-    model::{Adjustment, Movement},
+    model::{Adjustment, ListQuery, Movement},
     repository, service,
 };
 use crate::{
     AppState,
-    http::{Admin, ApiError},
+    http::{Admin, ApiError, Page, page_args},
 };
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
 };
 use uuid::Uuid;
@@ -27,6 +27,10 @@ pub(super) async fn history(
     State(state): State<AppState>,
     _admin: Admin,
     Path(id): Path<Uuid>,
-) -> Result<Json<Vec<Movement>>, ApiError> {
-    Ok(Json(repository::history(&state, id).await?))
+    Query(query): Query<ListQuery>,
+) -> Result<Json<Page<Movement>>, ApiError> {
+    let (limit, offset) = page_args(query.limit, query.offset)?;
+    let total = repository::count(&state, id).await?;
+    let data = repository::history(&state, id, limit, offset).await?;
+    Ok(Json(Page::new(data, limit, offset, total)))
 }

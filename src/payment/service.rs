@@ -1,5 +1,5 @@
 use super::repository;
-use crate::{AppState, http::ApiError, notification, order::Order};
+use crate::{AppState, document, http::ApiError, order::Order};
 use serde_json::{Value, json};
 use sqlx::Row;
 use uuid::Uuid;
@@ -93,7 +93,7 @@ pub async fn initiate(state: &AppState, id: Uuid) -> Result<(), ApiError> {
         "{}/api/v1/payments/webhooks/marzpay",
         state.config.public_base_url.trim_end_matches('/')
     );
-    let payload = json!({"amount":order.total_ugx,"phone_number":phone,"country":"UG","method":"mobile_money","reference":reference,"callback_url":callback,"description":format!("DC Power order {id}")});
+    let payload = json!({"amount":order.total_ugx,"phone_number":phone,"country":"UG","method":"mobile_money","reference":reference,"callback_url":callback,"description":format!("DC Power order {}", order.order_no)});
     let response = state
         .client
         .post(format!(
@@ -202,15 +202,7 @@ pub(super) async fn reconcile(state: &AppState, id: Uuid) -> Result<(), ApiError
         sqlx::query("UPDATE orders SET payment_status=$2,status=CASE WHEN $2='paid' AND status='pending_payment' THEN 'confirmed' ELSE status END,updated_at=now() WHERE id=$1")
             .bind(id).bind(new_status).execute(&mut *tx).await.map_err(ApiError::db)?;
         if new_status == "paid" && order_status != "cancelled" {
-            notification::enqueue_order(
-                &mut tx,
-                id,
-                locked.get::<String, _>("customer_phone").as_str(),
-                locked.get::<Option<String>, _>("customer_email").as_deref(),
-                locked.get("total_ugx"),
-                "Payment received",
-            )
-            .await?;
+            document::issue_receipt(state, &mut tx, id).await?;
         } else if new_status == "paid" && order_status == "cancelled" {
             tracing::error!(%id, "provider reported payment after order cancellation; refund or stock review required");
         }
@@ -237,15 +229,7 @@ pub(super) async fn record_cash(state: &AppState, id: Uuid) -> Result<(), ApiErr
             .execute(&mut *tx)
             .await
             .map_err(ApiError::db)?;
-        notification::enqueue_order(
-            &mut tx,
-            id,
-            row.get::<String, _>("customer_phone").as_str(),
-            row.get::<Option<String>, _>("customer_email").as_deref(),
-            row.get("total_ugx"),
-            "Payment received",
-        )
-        .await?;
+        document::issue_receipt(state, &mut tx, id).await?;
     }
     tx.commit().await.map_err(ApiError::db)?;
     Ok(())

@@ -10,6 +10,12 @@ pub(super) struct Adjustment {
     pub(super) reason: String,
 }
 
+#[derive(Deserialize)]
+pub(super) struct ListQuery {
+    pub limit: Option<i64>,
+    pub offset: Option<i64>,
+}
+
 #[derive(Serialize, FromRow)]
 pub(super) struct Movement {
     pub(super) id: Uuid,

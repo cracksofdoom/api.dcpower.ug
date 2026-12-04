@@ -1,7 +1,7 @@
 use crate::{
-    AppState,
-    http::{Admin, ApiError},
-    notification, payment,
+    AppState, document,
+    http::{Admin, ApiError, Page, page_args},
+    payment,
 };
 use axum::{
     Json,
@@ -17,12 +17,44 @@ pub(super) async fn create(
     headers: HeaderMap,
     Json(mut body): Json<OrderInput>,
 ) -> Result<(StatusCode, Json<OrderDetail>), ApiError> {
+    let customer = match headers.get(axum::http::header::AUTHORIZATION) {
+        Some(value) => {
+            let token = value
+                .to_str()
+                .ok()
+                .and_then(|value| value.strip_prefix("Bearer "))
+                .ok_or(ApiError::Unauthorized)?;
+            Some(crate::customer::authenticate(&state, token).await?)
+        }
+        None => None,
+    };
+    if let Some(customer) = &customer {
+        if body
+            .customer_email
+            .as_ref()
+            .is_some_and(|email| !email.eq_ignore_ascii_case(&customer.email))
+        {
+            return Err(ApiError::BadRequest(
+                "Use the email address on your account".into(),
+            ));
+        }
+        body.customer_email = Some(customer.email.clone());
+    }
     let key = headers
         .get("idempotency-key")
         .and_then(|v| v.to_str().ok())
         .filter(|v| Uuid::parse_str(v).is_ok())
         .ok_or_else(|| ApiError::BadRequest("Idempotency-Key must be a UUID".into()))?;
-    let request_hash = super::service::prepare_order(&mut body)?;
+    let body_hash = super::service::prepare_order(&mut body)?;
+    let request_hash = if let Some(customer) = &customer {
+        use sha2::{Digest, Sha256};
+        format!(
+            "{:x}",
+            Sha256::digest(format!("{}:{body_hash}", customer.id).as_bytes())
+        )
+    } else {
+        body_hash
+    };
     if let Some(existing) = find_by_key(&state, key).await? {
         if existing.request_hash != request_hash {
             return Err(ApiError::Conflict(
@@ -59,9 +91,9 @@ pub(super) async fn create(
             .checked_add(
                 price
                     .checked_mul(item.quantity)
-                    .ok_or_else(|| ApiError::BadRequest("order total overflow".into()))?,
+                    .ok_or_else(|| ApiError::BadRequest("The order total is too large".into()))?,
             )
-            .ok_or_else(|| ApiError::BadRequest("order total overflow".into()))?;
+            .ok_or_else(|| ApiError::BadRequest("The order total is too large".into()))?;
         priced.push((
             item.product_id,
             item.quantity,
@@ -71,6 +103,8 @@ pub(super) async fn create(
         ));
     }
     let id = Uuid::new_v4();
+    let order_no: String = sqlx::query_scalar("SELECT 'ORD-' || to_char(now() AT TIME ZONE 'Africa/Kampala', 'YYYY') || '-' || lpad(nextval('order_number_seq')::text, 8, '0')")
+        .fetch_one(&mut *tx).await.map_err(ApiError::db)?;
     let payment_status = if body.payment_method == PaymentMethod::CashOnDelivery {
         "not_required"
     } else {
@@ -81,8 +115,8 @@ pub(super) async fn create(
     } else {
         "pending_payment"
     };
-    let result = sqlx::query("INSERT INTO orders(id,idempotency_key,request_hash,customer_name,customer_email,customer_phone,delivery_address,payment_method,status,payment_status,total_ugx) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)")
-        .bind(id).bind(key).bind(&request_hash).bind(&body.customer_name).bind(&body.customer_email).bind(&body.customer_phone)
+    let result = sqlx::query("INSERT INTO orders(id,order_no,customer_id,idempotency_key,request_hash,customer_name,customer_email,customer_phone,delivery_address,payment_method,status,payment_status,total_ugx) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)")
+        .bind(id).bind(&order_no).bind(customer.as_ref().map(|user| user.id)).bind(key).bind(&request_hash).bind(&body.customer_name).bind(&body.customer_email).bind(&body.customer_phone)
         .bind(&body.delivery_address).bind(body.payment_method.as_str()).bind(status).bind(payment_status).bind(total)
         .execute(&mut *tx).await;
     if let Err(error) = result {
@@ -125,15 +159,7 @@ pub(super) async fn create(
         .await
         .map_err(ApiError::db)?;
     }
-    notification::enqueue_order(
-        &mut tx,
-        id,
-        &body.customer_phone,
-        body.customer_email.as_deref(),
-        total,
-        "Order received",
-    )
-    .await?;
+    document::issue_invoice(&state, &mut tx, id).await?;
     tx.commit().await.map_err(ApiError::db)?;
     if body.payment_method != PaymentMethod::CashOnDelivery
         && let Err(error) = payment::initiate(&state, id).await
@@ -178,12 +204,12 @@ pub(super) async fn list(
     State(state): State<AppState>,
     _admin: Admin,
     Query(query): Query<ListQuery>,
-) -> Result<Json<Vec<Order>>, ApiError> {
-    let limit = query.limit.unwrap_or(50);
-    let offset = query.offset.unwrap_or(0);
-    if !(1..=100).contains(&limit) || offset < 0 {
-        return Err(ApiError::BadRequest("invalid pagination".into()));
-    }
+) -> Result<Json<Page<Order>>, ApiError> {
+    let (limit, offset) = page_args(query.limit, query.offset)?;
+    let total: i64 = sqlx::query_scalar("SELECT count(*) FROM orders")
+        .fetch_one(&state.db)
+        .await
+        .map_err(ApiError::db)?;
     let rows = sqlx::query_as::<_, Order>(
         "SELECT * FROM orders ORDER BY created_at DESC LIMIT $1 OFFSET $2",
     )
@@ -192,7 +218,7 @@ pub(super) async fn list(
     .fetch_all(&state.db)
     .await
     .map_err(ApiError::db)?;
-    Ok(Json(rows))
+    Ok(Json(Page::new(rows, limit, offset, total)))
 }
 
 pub(super) async fn fulfill(
@@ -272,6 +298,13 @@ pub(super) async fn cancel(
         .execute(&mut *tx)
         .await
         .map_err(ApiError::db)?;
+    sqlx::query("UPDATE invoices SET status='void',updated_at=now() WHERE order_id=$1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await
+        .map_err(ApiError::db)?;
+    sqlx::query("UPDATE notification_outbox SET cancelled_at=now() WHERE order_id=$1 AND invoice_id IS NOT NULL AND sent_at IS NULL")
+        .bind(id).execute(&mut *tx).await.map_err(ApiError::db)?;
     tx.commit().await.map_err(ApiError::db)?;
     detail(&state, id).await.map(Json)
 }

@@ -1,17 +1,25 @@
 mod auth;
 mod config;
+mod customer;
+mod document;
 mod file;
 mod health;
 mod http;
+mod idempotency;
 mod inventory;
 mod notification;
 mod openapi;
 mod order;
+mod password;
 mod payment;
 mod product;
+mod token;
 
 use anyhow::Context;
-use axum::Router;
+use axum::{
+    Router,
+    middleware::{from_fn, from_fn_with_state},
+};
 use sqlx::PgPool;
 use std::{
     io::{self, Write},
@@ -66,6 +74,15 @@ async fn main() -> anyhow::Result<()> {
         println!("Admin user created: {email}");
         return Ok(());
     }
+    anyhow::ensure!(
+        config
+            .jwt_secret
+            .as_deref()
+            .is_some_and(|secret| secret.len() >= 32)
+            && config.jwt_secret.as_deref()
+                != Some("replace-with-a-random-secret-of-at-least-32-characters"),
+        "JWT_SECRET must be a random secret of at least 32 characters"
+    );
     let redis = redis::Client::open(config.redis_url.as_str()).context("configure Redis")?;
     let mut redis_connection = redis
         .get_multiplexed_async_connection()
@@ -94,6 +111,8 @@ async fn main() -> anyhow::Result<()> {
             "/api/v1",
             Router::new()
                 .merge(auth::routes())
+                .merge(customer::routes())
+                .merge(document::routes())
                 .merge(product::routes())
                 .merge(inventory::routes())
                 .merge(order::routes())
@@ -102,6 +121,8 @@ async fn main() -> anyhow::Result<()> {
                 .merge(notification::routes()),
         )
         .layer(RequestBodyLimitLayer::new(6 * 1024 * 1024))
+        .layer(from_fn_with_state(state.clone(), idempotency::middleware))
+        .layer(from_fn(http::normalize_response))
         .layer(TraceLayer::new_for_http())
         .with_state(state.clone());
     let listener = tokio::net::TcpListener::bind(state.config.listen_addr).await?;

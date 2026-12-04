@@ -20,7 +20,9 @@ pub(super) fn prepare_order(body: &mut OrderInput) -> Result<String, ApiError> {
             .iter()
             .any(|i| i.quantity <= 0 || i.quantity > 1000)
     {
-        return Err(ApiError::BadRequest("invalid order fields".into()));
+        return Err(ApiError::BadRequest(
+            "Check the customer details and items in your order".into(),
+        ));
     }
     if body.payment_method != PaymentMethod::CashOnDelivery {
         let provider = payment::phone_provider(&body.customer_phone).ok_or_else(|| {

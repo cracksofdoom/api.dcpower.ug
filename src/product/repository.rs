@@ -77,6 +77,15 @@ pub(super) async fn fetch_list(
         .fetch_all(&state.db).await.map(|rows| rows.into_iter().map(Into::into).collect()).map_err(ApiError::db)
 }
 
+pub(super) async fn count_list(
+    state: &AppState,
+    query: &ProductQuery,
+    all: bool,
+) -> Result<i64, ApiError> {
+    sqlx::query_scalar("SELECT count(*) FROM products WHERE ($1 OR active) AND ($2::text IS NULL OR category=$2) AND ($3::text IS NULL OR name ILIKE '%' || $3 || '%' OR sku ILIKE '%' || $3 || '%' OR slug ILIKE '%' || $3 || '%')")
+        .bind(all).bind(&query.category).bind(&query.q).fetch_one(&state.db).await.map_err(ApiError::db)
+}
+
 pub(super) fn map_product_error(error: sqlx::Error) -> ApiError {
     if let sqlx::Error::Database(db) = &error {
         if db.code().as_deref() == Some("23505") {

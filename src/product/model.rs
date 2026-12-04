@@ -175,7 +175,7 @@ pub(super) fn default_active() -> bool {
     true
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 pub(super) struct ProductQuery {
     pub(super) category: Option<String>,
     pub(super) q: Option<String>,

@@ -1,11 +1,14 @@
-use super::{model::Notification, repository};
+use super::{
+    model::{ListQuery, Notification},
+    repository,
+};
 use crate::{
     AppState,
-    http::{Admin, ApiError},
+    http::{Admin, ApiError, Page, page_args},
 };
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
 };
 use uuid::Uuid;
@@ -13,8 +16,12 @@ use uuid::Uuid;
 pub(super) async fn list(
     State(state): State<AppState>,
     _admin: Admin,
-) -> Result<Json<Vec<Notification>>, ApiError> {
-    Ok(Json(repository::recent(&state).await?))
+    Query(query): Query<ListQuery>,
+) -> Result<Json<Page<Notification>>, ApiError> {
+    let (limit, offset) = page_args(query.limit, query.offset)?;
+    let total = repository::count(&state).await?;
+    let data = repository::recent(&state, limit, offset).await?;
+    Ok(Json(Page::new(data, limit, offset, total)))
 }
 
 pub(super) async fn retry(
