@@ -3,6 +3,7 @@ WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 COPY migrations ./migrations
+COPY assets ./assets
 COPY openapi.json ./openapi.json
 COPY api-client ./api-client
 RUN cargo build --release --locked
