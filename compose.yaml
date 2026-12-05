@@ -26,6 +26,26 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+  api:
+    build: .
+    image: dcpower-shop-api
+    env_file:
+      - .env
+    environment:
+      LISTEN_ADDR: 0.0.0.0:3000
+      UPLOAD_DIR: /data/uploads
+      DATABASE_URL: postgres://${POSTGRES_USER:?Set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      REDIS_URL: redis://redis:6379/
+    ports:
+      - "5000:3000"
+    volumes:
+      - shop_uploads:/data/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 volumes:
   shop_pgdata:
   shop_redisdata:
+  shop_uploads:

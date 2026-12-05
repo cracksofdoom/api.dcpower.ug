@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help up down db-shell redis-shell migrate admin-create run dev check fmt fix test api-artifacts docker-build verify ready
+.PHONY: help up down db-shell redis-shell migrate admin-create run dev check fmt fix test api-artifacts docker-build docker-run verify ready
 
 help:
 	@printf '%s\n' \
@@ -11,6 +11,7 @@ help:
 		'make admin-create  Prompt for a new admin email and password (or set EMAIL=...)' \
 		'make run          Start the API' \
 		'make docker-build Build the API Docker image' \
+		'make docker-run   Build and run the API container with its services' \
 		'make dev          Start services, migrate, and run the API' \
 		'make fix          Auto-fix Clippy errors and format the code' \
 		'make api-artifacts  Regenerate OpenAPI and API client files' \
@@ -44,6 +45,9 @@ run:
 
 docker-build:
 	docker build -t dcpower-shop-api .
+
+docker-run:
+	docker compose up -d --build
 
 dev: up migrate
 	cargo run
