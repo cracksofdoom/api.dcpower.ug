@@ -1,7 +1,6 @@
 use crate::{
     AppState, document,
     http::{Admin, ApiError, Page, page_args},
-    payment,
 };
 use axum::{
     Json,
@@ -66,8 +65,7 @@ pub(super) async fn create(
     if body.payment_method != PaymentMethod::CashOnDelivery
         && (state.config.marzpay_base_url.is_empty()
             || state.config.marzpay_api_key.is_none()
-            || state.config.marzpay_api_secret.is_none()
-            || state.config.marzpay_webhook_secret.is_none())
+            || state.config.marzpay_api_secret.is_none())
     {
         return Err(ApiError::Unavailable(
             "mobile money is not configured".into(),
@@ -161,11 +159,8 @@ pub(super) async fn create(
     }
     document::issue_invoice(&state, &mut tx, id).await?;
     tx.commit().await.map_err(ApiError::db)?;
-    if body.payment_method != PaymentMethod::CashOnDelivery
-        && let Err(error) = payment::initiate(&state, id).await
-    {
-        tracing::warn!(%id, %error, "mobile payment initiation failed");
-    }
+    // Mobile money orders wait in `pending_payment` until the customer enters
+    // the number to charge via POST /orders/{id}/payment.
     Ok((StatusCode::CREATED, Json(detail(&state, id).await?)))
 }
 

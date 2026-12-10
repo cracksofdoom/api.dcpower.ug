@@ -28,3 +28,9 @@ pub(super) struct WebhookTransaction {
     pub(super) reference: String,
     pub(super) uuid: String,
 }
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct PayInput {
+    pub(super) phone_number: String,
+}

@@ -44,6 +44,11 @@ async fn main() -> anyhow::Result<()> {
         )
         .init();
     let config = config::Config::from_env()?;
+    if config.marzpay_api_key.is_some() && config.marzpay_webhook_secret.is_none() {
+        tracing::warn!(
+            "MARZPAY_WEBHOOK_SECRET is not set: MarzPay callbacks will be rejected, so payments only update when an admin refreshes them"
+        );
+    }
     let db = PgPool::connect(&config.database_url)
         .await
         .context("connect to PostgreSQL")?;

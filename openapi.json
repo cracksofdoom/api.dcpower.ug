@@ -1421,7 +1421,7 @@
           "Orders"
         ],
         "summary": "Create order",
-        "description": "Place a guest order or send a customer JWT to associate it with the signed-in account. Returns an order number and automatically issues a PDF invoice.",
+        "description": "Place a guest order or send a customer JWT to associate it with the signed-in account. Returns an order number and automatically issues a PDF invoice. Mobile money (`mtn` or `airtel`) orders start as `pending_payment`; no prompt is sent until the customer calls POST /api/v1/orders/{id}/payment with the number to charge.",
         "operationId": "post_api_v1_orders",
         "responses": {
           "201": {
@@ -1546,6 +1546,105 @@
             "schema": {
               "type": "string"
             }
+          }
+        ]
+      }
+    },
+    "/api/v1/orders/{id}/payment": {
+      "post": {
+        "tags": [
+          "Orders",
+          "Payments"
+        ],
+        "summary": "Pay order with mobile money",
+        "description": "Public. Sends an MTN or Airtel mobile money prompt for the order total to the number entered; the customer approves it on their phone and the order is confirmed when MarzPay reports success (poll GET /api/v1/orders/{id} for `payment_status`). Authorize with `X-Order-Key` (the checkout idempotency UUID) or a customer bearer token for an order on that account. Allowed while the order is `pending_payment` and its payment is `pending` or `failed`; a `processing` payment is first re-checked with the provider. Returns 202 when a prompt is sent and 200 if the order is already paid. 409 for cash on delivery, cancelled or in-progress payments; 429 after 5 prompts for the same order within 15 minutes.",
+        "operationId": "post_api_v1_orders_id_payment",
+        "responses": {
+          "202": {
+            "description": "Payment prompt sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/OrderDetail"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Order already paid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/OrderDetail"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id path value",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Order-Key",
+            "in": "header",
+            "description": "Checkout idempotency UUID; not needed when a customer bearer token is sent",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayOrderInput"
+              },
+              "example": {
+                "phone_number": "0772123456"
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "customerBearer": []
           }
         ]
       }
@@ -4185,6 +4284,11 @@
             "type": "string",
             "nullable": true
           },
+          "payment_phone": {
+            "type": "string",
+            "nullable": true,
+            "description": "Mobile money number the latest payment prompt was sent to (E.164)"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -4207,6 +4311,7 @@
           "total_ugx",
           "provider_reference",
           "provider_transaction_id",
+          "payment_phone",
           "created_at",
           "updated_at"
         ]
@@ -4681,6 +4786,19 @@
         "required": [
           "data"
         ]
+      },
+      "PayOrderInput": {
+        "type": "object",
+        "properties": {
+          "phone_number": {
+            "type": "string",
+            "description": "MTN or Airtel Uganda number to charge, e.g. 0772123456 or +256772123456. The network is detected from the number."
+          }
+        },
+        "required": [
+          "phone_number"
+        ],
+        "additionalProperties": false
       }
     }
   }

@@ -1,7 +1,7 @@
 use crate::{
     AppState,
     http::{Admin, ApiError, Page, page_args},
-    order::Order,
+    order::{Order, OrderDetail},
 };
 use axum::{
     Json,
@@ -15,7 +15,7 @@ use sha2::Sha256;
 use uuid::Uuid;
 
 use super::{
-    model::{ListQuery, PaymentSummary, WebhookTransaction},
+    model::{ListQuery, PayInput, PaymentSummary, WebhookTransaction},
     repository,
     service::*,
 };
@@ -49,7 +49,7 @@ pub(super) async fn webhook(
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<StatusCode, ApiError> {
-    let (_, _, secret) = credentials(&state)?;
+    let secret = webhook_secret(&state)?;
     let timestamp = headers
         .get("x-marzpay-timestamp")
         .and_then(|v| v.to_str().ok())
@@ -146,4 +146,64 @@ pub(super) async fn record_cash(
             .await?
             .ok_or(ApiError::NotFound)?,
     ))
+}
+
+/// Public: a customer pays for their own mobile money order by entering the
+/// MTN or Airtel number to charge. Access is proven with the checkout
+/// `X-Order-Key`, or with the customer's bearer token for an order on their account.
+pub(super) async fn pay(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+    headers: HeaderMap,
+    Json(body): Json<PayInput>,
+) -> Result<(StatusCode, Json<OrderDetail>), ApiError> {
+    authorize_order(&state, id, &headers).await?;
+    let started = super::service::pay(&state, id, &body.phone_number).await?;
+    let status = if started {
+        StatusCode::ACCEPTED
+    } else {
+        StatusCode::OK
+    };
+    Ok((
+        status,
+        Json(crate::order::repository::detail(&state, id).await?),
+    ))
+}
+
+async fn authorize_order(state: &AppState, id: Uuid, headers: &HeaderMap) -> Result<(), ApiError> {
+    let allowed = if let Some(value) = headers.get(axum::http::header::AUTHORIZATION) {
+        let token = value
+            .to_str()
+            .ok()
+            .and_then(|value| value.strip_prefix("Bearer "))
+            .ok_or(ApiError::Unauthorized)?;
+        let customer = crate::customer::authenticate(state, token).await?;
+        sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS(SELECT 1 FROM orders WHERE id=$1 AND customer_id=$2)",
+        )
+        .bind(id)
+        .bind(customer.id)
+        .fetch_one(&state.db)
+        .await
+        .map_err(ApiError::db)?
+    } else {
+        let key = headers
+            .get("x-order-key")
+            .and_then(|value| value.to_str().ok())
+            .filter(|value| Uuid::parse_str(value).is_ok())
+            .ok_or(ApiError::NotFound)?;
+        sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS(SELECT 1 FROM orders WHERE id=$1 AND idempotency_key=$2)",
+        )
+        .bind(id)
+        .bind(key)
+        .fetch_one(&state.db)
+        .await
+        .map_err(ApiError::db)?
+    };
+    if allowed {
+        Ok(())
+    } else {
+        Err(ApiError::NotFound)
+    }
 }

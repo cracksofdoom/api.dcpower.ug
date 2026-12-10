@@ -44,6 +44,7 @@ Prices and totals are integer **UGX**. A product's `price` may be `null`; those 
 | GET | `/api/v1/images/{id}` | Public | Image bytes |
 | POST | `/api/v1/orders` | Public | Place an order, reserve stock, request mobile collection if applicable |
 | GET | `/api/v1/orders/{id}` | Order key | Check an order with `X-Order-Key` set to its checkout idempotency UUID |
+| POST | `/api/v1/orders/{id}/payment` | Order key or customer | Pay a mobile money order: send `{"phone_number":"0772123456"}` to push an MTN or Airtel prompt to that number |
 | GET | `/api/v1/admin/orders` | Admin | Recent orders |
 | GET | `/api/v1/admin/orders/{id}` | Admin | Order and line items |
 | GET | `/api/v1/admin/payments` | Admin | Paginated payment status for orders |
@@ -91,7 +92,7 @@ curl -X POST http://127.0.0.1:5000/api/v1/orders \
   -d '{"customer_name":"Amina","customer_email":"amina@example.com","customer_phone":"0772123456","delivery_address":"Kampala","payment_method":"cash_on_delivery","items":[{"product_id":"PRODUCT_UUID","quantity":1}]}'
 ```
 
-`payment_method` is `mtn`, `airtel`, or `cash_on_delivery`. Mobile money orders start as `pending_payment`; cash on delivery orders start as `confirmed`. Stock is reserved when the order is accepted. Provider success confirms a mobile money order. An order cannot be cancelled while a collection may still be processing. If the provider request times out before returning a transaction ID, the order remains `initiating` for manual reconciliation to avoid a duplicate charge.
+`payment_method` is `mtn`, `airtel`, or `cash_on_delivery`. Mobile money orders start as `pending_payment`; the customer then enters the number to charge with `POST /api/v1/orders/{id}/payment`, which can be retried after a failed payment (at most 5 prompts per order in 15 minutes). cash on delivery orders start as `confirmed`. Stock is reserved when the order is accepted. Provider success confirms a mobile money order. An order cannot be cancelled while a collection may still be processing. If the provider request times out before returning a transaction ID, the order remains `initiating` for manual reconciliation to avoid a duplicate charge.
 
 Each order receives an `order_no` such as `ORD-2026-00000001`. Checkout automatically issues an invoice (`INV-...`); confirmed payment automatically issues a receipt (`RCT-...`). Both are stored in PostgreSQL and rendered as PDFs on download, with business details, customer details, line items, and UGX totals. Admins can list, inspect, update notes/status, and void documents. DELETE voids a financial document; it does not erase its history. A void document cannot be downloaded. Document issue is unique per order and safe to retry. Guest customers receive a signed PDF link; registered customers can also use their JWT to access their own documents.
 

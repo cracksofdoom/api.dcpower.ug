@@ -46,30 +46,125 @@ pub fn normalize_ugandan_phone(raw: &str) -> Option<String> {
     Some(format!("+{digits}"))
 }
 
-pub fn phone_provider(raw: &str) -> Option<&'static str> {
-    normalize_phone(raw).map(|(_, provider)| provider)
-}
-
-pub(super) fn credentials(state: &AppState) -> Result<(&str, &str, &str), ApiError> {
-    if state.config.marzpay_base_url.is_empty() {
-        return Err(ApiError::Unavailable(
-            "mobile money is not configured".into(),
-        ));
-    }
+pub(super) fn credentials(state: &AppState) -> Result<(&str, &str), ApiError> {
     match (
+        state.config.marzpay_base_url.is_empty(),
         &state.config.marzpay_api_key,
         &state.config.marzpay_api_secret,
-        &state.config.marzpay_webhook_secret,
     ) {
-        (Some(key), Some(secret), Some(webhook)) => Ok((key, secret, webhook)),
+        (false, Some(key), Some(secret)) => Ok((key, secret)),
         _ => Err(ApiError::Unavailable(
             "mobile money is not configured".into(),
         )),
     }
 }
 
-pub async fn initiate(state: &AppState, id: Uuid) -> Result<(), ApiError> {
-    let (key, secret, _) = credentials(state)?;
+/// Only callback verification needs this; collections and status lookups
+/// work without it.
+pub(super) fn webhook_secret(state: &AppState) -> Result<&str, ApiError> {
+    state
+        .config
+        .marzpay_webhook_secret
+        .as_deref()
+        .ok_or_else(|| ApiError::Unavailable("payment callbacks are not configured".into()))
+}
+
+/// The number the collection is charged to: the one the customer entered
+/// when paying, or the order's contact number for admin-initiated payments.
+fn payer_phone(order: &Order) -> &str {
+    order
+        .payment_phone
+        .as_deref()
+        .unwrap_or(&order.customer_phone)
+}
+
+/// Admin-initiated collection, charged to the order's stored payer number.
+pub(super) async fn initiate(state: &AppState, id: Uuid) -> Result<(), ApiError> {
+    start(state, id, None).await
+}
+
+/// Customer-initiated collection: sends a mobile money prompt to the number
+/// they entered. Returns `false` when the order was already paid.
+pub(super) async fn pay(state: &AppState, id: Uuid, raw_phone: &str) -> Result<bool, ApiError> {
+    let payer = normalize_phone(raw_phone).ok_or_else(|| {
+        ApiError::BadRequest("Enter a valid MTN or Airtel Uganda mobile number".into())
+    })?;
+    credentials(state)?;
+    let mut order = repository::order_by_id(state, id)
+        .await?
+        .ok_or(ApiError::NotFound)?;
+    if order.payment_status == "processing" {
+        // The last prompt may have been approved, declined or expired since
+        // the last callback; ask the provider before sending another one.
+        reconcile(state, id).await?;
+        order = repository::order_by_id(state, id)
+            .await?
+            .ok_or(ApiError::NotFound)?;
+    }
+    match order.payment_status.as_str() {
+        "paid" => return Ok(false),
+        "not_required" => {
+            return Err(ApiError::Conflict(
+                "This order is paid in cash on delivery".into(),
+            ));
+        }
+        "processing" => {
+            return Err(ApiError::Conflict(
+                "A payment prompt was already sent. Approve it on your phone or wait for it to expire, then try again".into(),
+            ));
+        }
+        "initiating" => {
+            return Err(ApiError::Conflict(
+                "Your payment request is being confirmed. Please check the order status shortly"
+                    .into(),
+            ));
+        }
+        _ => {}
+    }
+    if order.status != "pending_payment" {
+        return Err(ApiError::Conflict(
+            "This order can no longer be paid".into(),
+        ));
+    }
+    limit_attempts(state, id).await?;
+    start(state, id, Some(payer)).await?;
+    Ok(true)
+}
+
+/// Caps how many prompts one order can trigger, so a leaked order key cannot
+/// be used to flood a phone with payment requests.
+async fn limit_attempts(state: &AppState, id: Uuid) -> Result<(), ApiError> {
+    let mut redis = state
+        .redis
+        .get_multiplexed_async_connection()
+        .await
+        .map_err(ApiError::internal)?;
+    let key = format!("payment:initiate:{id}");
+    let attempts: i64 = redis::cmd("INCR")
+        .arg(&key)
+        .query_async(&mut redis)
+        .await
+        .map_err(ApiError::internal)?;
+    if attempts == 1 {
+        let _: bool = redis::cmd("EXPIRE")
+            .arg(&key)
+            .arg(900)
+            .query_async(&mut redis)
+            .await
+            .map_err(ApiError::internal)?;
+    }
+    if attempts > 5 {
+        return Err(ApiError::TooManyRequests);
+    }
+    Ok(())
+}
+
+async fn start(
+    state: &AppState,
+    id: Uuid,
+    payer: Option<(String, &'static str)>,
+) -> Result<(), ApiError> {
+    let (key, secret) = credentials(state)?;
     let mut tx = state.db.begin().await.map_err(ApiError::db)?;
     let order = sqlx::query_as::<_, Order>("SELECT * FROM orders WHERE id=$1 FOR UPDATE")
         .bind(id)
@@ -77,17 +172,31 @@ pub async fn initiate(state: &AppState, id: Uuid) -> Result<(), ApiError> {
         .await
         .map_err(ApiError::db)?
         .ok_or(ApiError::NotFound)?;
-    if order.payment_status != "pending" || order.payment_method == "cash_on_delivery" {
+    if !matches!(order.payment_status.as_str(), "pending" | "failed")
+        || order.status != "pending_payment"
+        || order.payment_method == "cash_on_delivery"
+    {
+        if payer.is_some() {
+            return Err(ApiError::Conflict(
+                "This order can no longer be paid".into(),
+            ));
+        }
         return Ok(());
     }
-    let (phone, provider) = normalize_phone(&order.customer_phone)
-        .ok_or_else(|| ApiError::BadRequest("invalid mobile number".into()))?;
-    if provider != order.payment_method {
-        return Err(ApiError::BadRequest("payment network mismatch".into()));
-    }
+    let (phone, provider) = match payer {
+        Some(payer) => payer,
+        None => {
+            let payer = normalize_phone(payer_phone(&order))
+                .ok_or_else(|| ApiError::BadRequest("invalid mobile number".into()))?;
+            if payer.1 != order.payment_method {
+                return Err(ApiError::BadRequest("payment network mismatch".into()));
+            }
+            payer
+        }
+    };
     let reference = Uuid::new_v4().to_string();
-    sqlx::query("UPDATE orders SET payment_status='initiating',provider_reference=$2,updated_at=now() WHERE id=$1")
-        .bind(id).bind(&reference).execute(&mut *tx).await.map_err(ApiError::db)?;
+    sqlx::query("UPDATE orders SET payment_status='initiating',payment_method=$3,payment_phone=$4,provider_reference=$2,provider_transaction_id=NULL,updated_at=now() WHERE id=$1")
+        .bind(id).bind(&reference).bind(provider).bind(&phone).execute(&mut *tx).await.map_err(ApiError::db)?;
     tx.commit().await.map_err(ApiError::db)?;
     let callback = format!(
         "{}/api/v1/payments/webhooks/marzpay",
@@ -132,6 +241,8 @@ pub async fn initiate(state: &AppState, id: Uuid) -> Result<(), ApiError> {
             .as_str()
             .is_none_or(|p| !p.eq_ignore_ascii_case(provider))
     {
+        // The provider may have accepted the request, so the order stays
+        // `initiating` for manual reconciliation rather than risk a double charge.
         return Err(ApiError::Unavailable("invalid provider response".into()));
     }
     sqlx::query("UPDATE orders SET provider_transaction_id=$2,payment_status='processing',updated_at=now() WHERE id=$1 AND payment_status='initiating'")
@@ -140,7 +251,7 @@ pub async fn initiate(state: &AppState, id: Uuid) -> Result<(), ApiError> {
 }
 
 pub(super) async fn reconcile(state: &AppState, id: Uuid) -> Result<(), ApiError> {
-    let (key, secret, _) = credentials(state)?;
+    let (key, secret) = credentials(state)?;
     let order = repository::order_by_id(state, id)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -177,7 +288,7 @@ pub(super) async fn reconcile(state: &AppState, id: Uuid) -> Result<(), ApiError
         || collection["amount"]["currency"].as_str() != Some("UGX")
         || collection["phone_number"].as_str().is_some_and(|phone| {
             normalize_phone(phone).map(|(value, _)| value)
-                != normalize_phone(&order.customer_phone).map(|(value, _)| value)
+                != normalize_phone(payer_phone(&order)).map(|(value, _)| value)
         })
         || collection["provider"]
             .as_str()

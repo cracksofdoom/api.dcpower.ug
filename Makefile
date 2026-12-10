@@ -19,7 +19,7 @@ help:
 		'make ready        Fix, then verify'
 
 up:
-	docker compose up -d --wait
+	docker compose up -d --build --wait
 
 down:
 	docker compose down

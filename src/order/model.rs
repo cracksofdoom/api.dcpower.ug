@@ -55,6 +55,7 @@ pub struct Order {
     pub total_ugx: i64,
     pub provider_reference: Option<String>,
     pub provider_transaction_id: Option<String>,
+    pub payment_phone: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }

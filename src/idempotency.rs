@@ -31,6 +31,7 @@ pub async fn middleware(
     ) && !path.starts_with("/api/v1/auth/")
         && !path.starts_with("/api/v1/admin/auth/")
         && path != "/api/v1/orders"
+        && !path.starts_with("/api/v1/orders/")
         && path != "/api/v1/payments/webhooks/marzpay";
     if !should_apply {
         return next.run(request).await;

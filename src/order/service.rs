@@ -1,4 +1,4 @@
-use super::model::{OrderInput, PaymentMethod};
+use super::model::OrderInput;
 use crate::{
     http::{ApiError, valid_text},
     payment,
@@ -23,16 +23,6 @@ pub(super) fn prepare_order(body: &mut OrderInput) -> Result<String, ApiError> {
         return Err(ApiError::BadRequest(
             "Check the customer details and items in your order".into(),
         ));
-    }
-    if body.payment_method != PaymentMethod::CashOnDelivery {
-        let provider = payment::phone_provider(&body.customer_phone).ok_or_else(|| {
-            ApiError::BadRequest("valid Ugandan MTN or Airtel number required".into())
-        })?;
-        if provider != body.payment_method.as_str() {
-            return Err(ApiError::BadRequest(
-                "phone network does not match payment method".into(),
-            ));
-        }
     }
     body.items.sort_by_key(|item| item.product_id);
     if body
