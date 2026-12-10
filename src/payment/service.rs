@@ -215,6 +215,9 @@ async fn start(
         .await
         .map_err(ApiError::internal)?;
     if !response.status().is_success() {
+        let status = response.status();
+        let body = response.text().await.unwrap_or_default();
+        tracing::warn!(%id, %status, provider_response = %body.chars().take(1000).collect::<String>(), "MarzPay rejected collection request");
         sqlx::query("UPDATE orders SET payment_status='pending',provider_reference=NULL,updated_at=now() WHERE id=$1 AND payment_status='initiating'")
             .bind(id).execute(&state.db).await.map_err(ApiError::db)?;
         return Err(ApiError::Unavailable(
@@ -275,6 +278,9 @@ pub(super) async fn reconcile(state: &AppState, id: Uuid) -> Result<(), ApiError
         .await
         .map_err(ApiError::internal)?;
     if !response.status().is_success() {
+        let status = response.status();
+        let body = response.text().await.unwrap_or_default();
+        tracing::warn!(%id, %status, provider_response = %body.chars().take(1000).collect::<String>(), "MarzPay collection lookup failed");
         return Err(ApiError::Unavailable(
             "payment provider lookup failed".into(),
         ));
