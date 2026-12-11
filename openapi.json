@@ -3,7 +3,7 @@
   "info": {
     "title": "DC Power Shop API",
     "version": "0.2.0",
-    "description": "Solar catalog, inventory, customer and guest orders, payments, PDF invoices and receipts, and JWT authentication. Create an admin with `make admin-create EMAIL=you@example.com`. All money values are integer UGX. JSON success responses use data; paginated lists also include pagination. Errors use error.code and error.message."
+    "description": "Solar catalog, installation gallery, inventory, customer and guest orders, payments, PDF invoices and receipts, and JWT authentication. Create an admin with `make admin-create EMAIL=you@example.com`. All money values are integer UGX. JSON success responses use data; paginated lists also include pagination. Errors use error.code and error.message."
   },
   "servers": [
     {
@@ -29,6 +29,9 @@
     },
     {
       "name": "Images"
+    },
+    {
+      "name": "Gallery"
     },
     {
       "name": "Orders"
@@ -1415,13 +1418,489 @@
         ]
       }
     },
+    "/api/v1/gallery": {
+      "get": {
+        "tags": [
+          "Gallery"
+        ],
+        "summary": "List gallery",
+        "description": "Published entries only: featured first, then newest completed_on.",
+        "operationId": "get_api_v1_gallery",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GalleryEntry"
+                      }
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "pagination"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "installation, product or other",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "installation",
+                "product",
+                "other"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 to 100",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Nonnegative offset",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/gallery/{slug}": {
+      "get": {
+        "tags": [
+          "Gallery"
+        ],
+        "summary": "Get gallery entry",
+        "description": "404 when the entry is missing or unpublished.",
+        "operationId": "get_api_v1_gallery_slug",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GalleryEntry"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "slug path value",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/gallery": {
+      "get": {
+        "tags": [
+          "Gallery"
+        ],
+        "summary": "List all gallery entries",
+        "description": "Same as List gallery, drafts included.",
+        "operationId": "get_api_v1_admin_gallery",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GalleryEntry"
+                      }
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "pagination"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "installation, product or other",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "installation",
+                "product",
+                "other"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 to 100",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Nonnegative offset",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Gallery"
+        ],
+        "summary": "Create gallery entry",
+        "description": "409 for a duplicate slug; 422 for an unknown product_id or image_id, or a video_url that is not YouTube. Media ids are assigned by the server.",
+        "operationId": "post_api_v1_admin_gallery",
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GalleryEntry"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GalleryEntryInput"
+              },
+              "example": {
+                "slug": "home-system-mukono",
+                "kind": "installation",
+                "title": "Home system",
+                "summary": "Panels on the back roof, battery and inverter in the store room.",
+                "story": "Longer text. Blank lines separate paragraphs.",
+                "location": "Mukono",
+                "system_size": "2.4 kW",
+                "completed_on": "2026-11-20",
+                "runs": [
+                  "8 lights",
+                  "a TV",
+                  "phone charging"
+                ],
+                "products": [
+                  {
+                    "product_id": "{{productId}}",
+                    "quantity": 4
+                  }
+                ],
+                "media": [
+                  {
+                    "type": "image",
+                    "stage": "before",
+                    "image_id": "{{imageId}}",
+                    "alt": "Bare iron-sheet roof before the work"
+                  },
+                  {
+                    "type": "video",
+                    "stage": "other",
+                    "video_url": "https://youtu.be/XXXXXXXXXXX",
+                    "caption": "Walk-through"
+                  }
+                ],
+                "featured": false,
+                "published": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/gallery/{id}": {
+      "put": {
+        "tags": [
+          "Gallery"
+        ],
+        "summary": "Replace gallery entry",
+        "description": "Replaces the whole entry. Media get new ids on every write.",
+        "operationId": "put_api_v1_admin_gallery_id",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GalleryEntry"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id path value",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional UUID for retry-safe admin writes",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GalleryEntryInput"
+              },
+              "example": {
+                "slug": "home-system-mukono",
+                "kind": "installation",
+                "title": "Home system",
+                "summary": "Panels on the back roof, battery and inverter in the store room.",
+                "story": "Longer text. Blank lines separate paragraphs.",
+                "location": "Mukono",
+                "system_size": "2.4 kW",
+                "completed_on": "2026-11-20",
+                "runs": [
+                  "8 lights",
+                  "a TV",
+                  "phone charging"
+                ],
+                "products": [
+                  {
+                    "product_id": "{{productId}}",
+                    "quantity": 4
+                  }
+                ],
+                "media": [
+                  {
+                    "type": "image",
+                    "stage": "before",
+                    "image_id": "{{imageId}}",
+                    "alt": "Bare iron-sheet roof before the work"
+                  },
+                  {
+                    "type": "video",
+                    "stage": "other",
+                    "video_url": "https://youtu.be/XXXXXXXXXXX",
+                    "caption": "Walk-through"
+                  }
+                ],
+                "featured": false,
+                "published": true
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Gallery"
+        ],
+        "summary": "Delete gallery entry",
+        "description": "Delete gallery entry",
+        "operationId": "delete_api_v1_admin_gallery_id",
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id path value",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional UUID for retry-safe admin writes",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "adminBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/orders": {
       "post": {
         "tags": [
           "Orders"
         ],
         "summary": "Create order",
-        "description": "Place a guest order or send a customer JWT to associate it with the signed-in account. Returns an order number and automatically issues a PDF invoice. Mobile money (`mtn` or `airtel`) orders start as `pending_payment`; no prompt is sent until the customer calls POST /api/v1/orders/{id}/payment with the number to charge.",
+        "description": "Place a guest order or send a customer JWT to associate it with the signed-in account. Returns an order number and automatically issues a PDF invoice.",
         "operationId": "post_api_v1_orders",
         "responses": {
           "201": {
@@ -1546,105 +2025,6 @@
             "schema": {
               "type": "string"
             }
-          }
-        ]
-      }
-    },
-    "/api/v1/orders/{id}/payment": {
-      "post": {
-        "tags": [
-          "Orders",
-          "Payments"
-        ],
-        "summary": "Pay order with mobile money",
-        "description": "Public. Sends an MTN or Airtel mobile money prompt for the order total to the number entered; the customer approves it on their phone and the order is confirmed when MarzPay reports success (poll GET /api/v1/orders/{id} for `payment_status`). Authorize with `X-Order-Key` (the checkout idempotency UUID) or a customer bearer token for an order on that account. Allowed while the order is `pending_payment` and its payment is `pending` or `failed`; a `processing` payment is first re-checked with the provider. Returns 202 when a prompt is sent and 200 if the order is already paid. 409 for cash on delivery, cancelled or in-progress payments; 429 after 5 prompts for the same order within 15 minutes.",
-        "operationId": "post_api_v1_orders_id_payment",
-        "responses": {
-          "202": {
-            "description": "Payment prompt sent",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/OrderDetail"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "Order already paid",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/OrderDetail"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "id path value",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "X-Order-Key",
-            "in": "header",
-            "description": "Checkout idempotency UUID; not needed when a customer bearer token is sent",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PayOrderInput"
-              },
-              "example": {
-                "phone_number": "0772123456"
-              }
-            }
-          }
-        },
-        "security": [
-          {},
-          {
-            "customerBearer": []
           }
         ]
       }
@@ -1911,6 +2291,80 @@
             "adminBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/orders/{id}/payment": {
+      "post": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Pay for order",
+        "description": "Start an MTN or Airtel mobile money charge on the given number for a guest or customer order. Returns 202 when a charge starts and 200 when one is already in progress.",
+        "operationId": "post_api_v1_orders_id_payment",
+        "responses": {
+          "202": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/OrderDetail"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id path value",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Order-Key",
+            "in": "header",
+            "description": "Checkout idempotency UUID; or send a customer bearer token instead for an order on that account",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayInput"
+              },
+              "example": {
+                "phone_number": "0772123456"
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/admin/payments": {
@@ -4284,11 +4738,6 @@
             "type": "string",
             "nullable": true
           },
-          "payment_phone": {
-            "type": "string",
-            "nullable": true,
-            "description": "Mobile money number the latest payment prompt was sent to (E.164)"
-          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -4311,7 +4760,6 @@
           "total_ugx",
           "provider_reference",
           "provider_transaction_id",
-          "payment_phone",
           "created_at",
           "updated_at"
         ]
@@ -4755,6 +5203,329 @@
         ],
         "additionalProperties": false
       },
+      "GalleryProduct": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 999
+          }
+        },
+        "required": [
+          "product_id",
+          "quantity"
+        ]
+      },
+      "GalleryMediaInput": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "image",
+              "video"
+            ]
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "before",
+              "installed",
+              "night",
+              "other"
+            ],
+            "description": "At most one image each for before, installed and night"
+          },
+          "image_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Required for images: an id from POST /api/v1/images"
+          },
+          "video_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Required for videos: a YouTube link, stored as https://www.youtube.com/watch?v={id}"
+          },
+          "caption": {
+            "type": "string",
+            "maxLength": 120,
+            "nullable": true
+          },
+          "alt": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          }
+        },
+        "required": [
+          "type",
+          "stage"
+        ]
+      },
+      "GalleryMedia": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "image",
+              "video"
+            ]
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "before",
+              "installed",
+              "night",
+              "other"
+            ],
+            "description": "At most one image each for before, installed and night"
+          },
+          "image_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Required for images: an id from POST /api/v1/images"
+          },
+          "video_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Required for videos: a YouTube link, stored as https://www.youtube.com/watch?v={id}"
+          },
+          "caption": {
+            "type": "string",
+            "maxLength": 120,
+            "nullable": true
+          },
+          "alt": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "stage",
+          "image_id",
+          "video_url",
+          "caption",
+          "alt"
+        ]
+      },
+      "GalleryEntryInput": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "maxLength": 80
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "installation",
+              "product",
+              "other"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 3
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 300,
+            "nullable": true
+          },
+          "story": {
+            "type": "string",
+            "maxLength": 4000,
+            "nullable": true,
+            "description": "Blank lines separate paragraphs"
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true,
+            "description": "Town or district only"
+          },
+          "system_size": {
+            "type": "string",
+            "maxLength": 60,
+            "nullable": true
+          },
+          "completed_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 12
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GalleryProduct"
+            },
+            "maxItems": 20
+          },
+          "featured": {
+            "type": "boolean"
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GalleryMediaInput"
+            },
+            "maxItems": 24
+          }
+        },
+        "required": [
+          "slug",
+          "kind",
+          "title"
+        ]
+      },
+      "GalleryEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "maxLength": 80
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "installation",
+              "product",
+              "other"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 3
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 300,
+            "nullable": true
+          },
+          "story": {
+            "type": "string",
+            "maxLength": 4000,
+            "nullable": true,
+            "description": "Blank lines separate paragraphs"
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 80,
+            "nullable": true,
+            "description": "Town or district only"
+          },
+          "system_size": {
+            "type": "string",
+            "maxLength": 60,
+            "nullable": true
+          },
+          "completed_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 12
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GalleryProduct"
+            },
+            "maxItems": 20
+          },
+          "featured": {
+            "type": "boolean"
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GalleryMedia"
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "kind",
+          "title",
+          "summary",
+          "story",
+          "location",
+          "system_size",
+          "completed_on",
+          "runs",
+          "products",
+          "featured",
+          "published",
+          "media",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "PayInput": {
+        "type": "object",
+        "properties": {
+          "phone_number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone_number"
+        ]
+      },
       "WebhookPayload": {
         "type": "object",
         "properties": {
@@ -4786,19 +5557,6 @@
         "required": [
           "data"
         ]
-      },
-      "PayOrderInput": {
-        "type": "object",
-        "properties": {
-          "phone_number": {
-            "type": "string",
-            "description": "MTN or Airtel Uganda number to charge, e.g. 0772123456 or +256772123456. The network is detected from the number."
-          }
-        },
-        "required": [
-          "phone_number"
-        ],
-        "additionalProperties": false
       }
     }
   }

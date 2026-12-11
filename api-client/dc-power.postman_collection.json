@@ -747,6 +747,167 @@
       ]
     },
     {
+      "name": "Gallery",
+      "item": [
+        {
+          "name": "List gallery",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/gallery",
+            "description": "Published entries only: featured first, then newest completed_on.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get gallery entry",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/gallery/{{gallerySlug}}",
+            "description": "404 when the entry is missing or unpublished.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "List all gallery entries",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/gallery",
+            "description": "Same as List gallery, drafts included.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create gallery entry",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{adminIdempotencyKey}}",
+                "type": "text",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/gallery",
+            "description": "409 for a duplicate slug; 422 for an unknown product_id or image_id, or a video_url that is not YouTube. Media ids are assigned by the server.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"home-system-mukono\",\n  \"kind\": \"installation\",\n  \"title\": \"Home system\",\n  \"summary\": \"Panels on the back roof, battery and inverter in the store room.\",\n  \"story\": \"Longer text. Blank lines separate paragraphs.\",\n  \"location\": \"Mukono\",\n  \"system_size\": \"2.4 kW\",\n  \"completed_on\": \"2026-11-20\",\n  \"runs\": [\n    \"8 lights\",\n    \"a TV\",\n    \"phone charging\"\n  ],\n  \"products\": [\n    {\n      \"product_id\": \"{{productId}}\",\n      \"quantity\": 4\n    }\n  ],\n  \"media\": [\n    {\n      \"type\": \"image\",\n      \"stage\": \"before\",\n      \"image_id\": \"{{imageId}}\",\n      \"alt\": \"Bare iron-sheet roof before the work\"\n    },\n    {\n      \"type\": \"video\",\n      \"stage\": \"other\",\n      \"video_url\": \"https://youtu.be/XXXXXXXXXXX\",\n      \"caption\": \"Walk-through\"\n    }\n  ],\n  \"featured\": false,\n  \"published\": true\n}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) { pm.environment.set('galleryId', pm.response.json().data.id); pm.environment.set('gallerySlug', pm.response.json().data.slug); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Replace gallery entry",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{adminIdempotencyKey}}",
+                "type": "text",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/gallery/{{galleryId}}",
+            "description": "Replaces the whole entry. Media get new ids on every write.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"home-system-mukono\",\n  \"kind\": \"installation\",\n  \"title\": \"Home system\",\n  \"summary\": \"Panels on the back roof, battery and inverter in the store room.\",\n  \"story\": \"Longer text. Blank lines separate paragraphs.\",\n  \"location\": \"Mukono\",\n  \"system_size\": \"2.4 kW\",\n  \"completed_on\": \"2026-11-20\",\n  \"runs\": [\n    \"8 lights\",\n    \"a TV\",\n    \"phone charging\"\n  ],\n  \"products\": [\n    {\n      \"product_id\": \"{{productId}}\",\n      \"quantity\": 4\n    }\n  ],\n  \"media\": [\n    {\n      \"type\": \"image\",\n      \"stage\": \"before\",\n      \"image_id\": \"{{imageId}}\",\n      \"alt\": \"Bare iron-sheet roof before the work\"\n    },\n    {\n      \"type\": \"video\",\n      \"stage\": \"other\",\n      \"video_url\": \"https://youtu.be/XXXXXXXXXXX\",\n      \"caption\": \"Walk-through\"\n    }\n  ],\n  \"featured\": false,\n  \"published\": true\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete gallery entry",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{adminIdempotencyKey}}",
+                "type": "text",
+                "disabled": true
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/gallery/{{galleryId}}",
+            "description": "Delete gallery entry",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Orders",
       "item": [
         {
@@ -906,6 +1067,34 @@
     {
       "name": "Payments",
       "item": [
+        {
+          "name": "Pay for order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Order-Key",
+                "value": "{{orderKey}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/orders/{{orderId}}/payment",
+            "description": "Start an MTN or Airtel mobile money charge on the given number for a guest or customer order. Returns 202 when a charge starts and 200 when one is already in progress.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone_number\": \"0772123456\"\n}"
+            }
+          },
+          "response": []
+        },
         {
           "name": "List payments",
           "request": {

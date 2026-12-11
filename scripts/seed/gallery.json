@@ -1,0 +1,681 @@
+[
+  {
+    "slug": "garden-mounted-home-system",
+    "kind": "installation",
+    "title": "Home system with a garden-mounted array",
+    "summary": "Panels on a steel frame in the garden, hybrid inverter and lithium battery on the house wall.",
+    "story": "The team assembled the frame on the lawn, mounted the panels and ran the cables to the house.\n\nThe inverter and battery sit on an outside wall under the eaves, close to the main distribution board.",
+    "location": null,
+    "system_size": null,
+    "completed_on": "2026-10-20",
+    "runs": [],
+    "kit": [
+      {
+        "product_slug": "felicity-6kva-6kw-48v-hybrid-inverter-ivem6048-ii-7-5kwp-500voc-90-450vdc-120a-built-in-mppt-charge-controller-battery-charger-230vac-pure-sine-wave-output-built-in-wifi-in-uganda",
+        "quantity": 1
+      },
+      {
+        "product_slug": "felicity-200ah-51-2v-10kwh-lithium-solar-battery-fla48200-built-in-bms-and-wifi-6-000-cycles-25-c-80-dod-parallel-up-to-150kwh-or-15-units-in-uganda",
+        "quantity": 1
+      },
+      {
+        "product_slug": "jinko-590w-jkm590n-78hl4-bdv",
+        "quantity": 4
+      }
+    ],
+    "media": [
+      {
+        "file": "PHOTO-2026-10-20-22-42-46 2.jpg",
+        "stage": "before",
+        "alt": "Frame parts laid out on the lawn before assembly"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-46.jpg",
+        "stage": "other",
+        "alt": "Home system with a garden-mounted array: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-51.jpg",
+        "stage": "other",
+        "alt": "Home system with a garden-mounted array: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-47 2.jpg",
+        "stage": "other",
+        "alt": "Home system with a garden-mounted array: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-47.jpg",
+        "stage": "other",
+        "alt": "Home system with a garden-mounted array: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-48.jpg",
+        "stage": "other",
+        "alt": "Home system with a garden-mounted array: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-51 2.jpg",
+        "stage": "other",
+        "alt": "Home system with a garden-mounted array: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-52.jpg",
+        "stage": "other",
+        "alt": "Home system with a garden-mounted array: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-52 3.jpg",
+        "stage": "other",
+        "alt": "Home system with a garden-mounted array: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-22-10 2.jpg",
+        "stage": "other",
+        "alt": "Home system with a garden-mounted array: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-22-10.jpg",
+        "stage": "other",
+        "alt": "Home system with a garden-mounted array: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-52 2.jpg",
+        "stage": "installed",
+        "alt": "Inverter and battery mounted on the house wall"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-53.jpg",
+        "stage": "other",
+        "alt": "Home system with a garden-mounted array: work photo"
+      }
+    ],
+    "featured": true,
+    "published": true
+  },
+  {
+    "slug": "multi-inverter-power-room",
+    "kind": "installation",
+    "title": "Power room with four batteries",
+    "summary": "Four wall-mounted lithium batteries and a hybrid inverter in a dedicated store room.",
+    "story": "The room was cleared and the units unboxed on site.\n\nThe batteries hang in a row above the inverter, with breakers and isolators beside it.",
+    "location": null,
+    "system_size": null,
+    "completed_on": "2026-12-04",
+    "runs": [],
+    "kit": [
+      {
+        "product_slug": "felicity-12kw-48v-single-phase-hybrid-solar-inverter-ivem12048-ii-15kw-pv-500v-voc-90-450v-mppt-2-pv-inputs-240a-charge-wifi-gen-in-uganda",
+        "quantity": 1
+      },
+      {
+        "product_slug": "felicity-200ah-51-2v-10kwh-lithium-solar-battery-fla48200-built-in-bms-and-wifi-6-000-cycles-25-c-80-dod-parallel-up-to-150kwh-or-15-units-in-uganda",
+        "quantity": 4
+      }
+    ],
+    "media": [
+      {
+        "file": "PHOTO-2026-10-20-22-42-59.jpg",
+        "stage": "before",
+        "alt": "Team unboxing equipment in the empty store room"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-43-04 2.jpg",
+        "stage": "other",
+        "alt": "Power room with four batteries: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-43-04.jpg",
+        "stage": "other",
+        "alt": "Power room with four batteries: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-43-05.jpg",
+        "stage": "other",
+        "alt": "Power room with four batteries: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-53 3.jpg",
+        "stage": "other",
+        "alt": "Power room with four batteries: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-54.jpg",
+        "stage": "other",
+        "alt": "Power room with four batteries: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-55 2.jpg",
+        "stage": "other",
+        "alt": "Power room with four batteries: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.34 (2).jpeg",
+        "stage": "other",
+        "alt": "Power room with four batteries: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.36 (1).jpeg",
+        "stage": "other",
+        "alt": "Power room with four batteries: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.38.jpeg",
+        "stage": "other",
+        "alt": "Power room with four batteries: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.39 (1).jpeg",
+        "stage": "other",
+        "alt": "Power room with four batteries: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.33 (1).jpeg",
+        "stage": "other",
+        "alt": "Power room with four batteries: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-56 3.jpg",
+        "stage": "installed",
+        "alt": "Four batteries above the inverter on the store-room wall"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-58 3.jpg",
+        "stage": "other",
+        "alt": "Power room with four batteries: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.34 (1).jpeg",
+        "stage": "other",
+        "alt": "Power room with four batteries: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.35 (1).jpeg",
+        "stage": "other",
+        "alt": "Power room with four batteries: work photo"
+      }
+    ],
+    "featured": true,
+    "published": true
+  },
+  {
+    "slug": "green-roof-home-system",
+    "kind": "installation",
+    "title": "Home system on a green iron-sheet roof",
+    "summary": "Panels on both faces of the roof, inverters and batteries in a utility room.",
+    "story": null,
+    "location": null,
+    "system_size": null,
+    "completed_on": "2026-12-04",
+    "runs": [],
+    "kit": [
+      {
+        "product_slug": "deye-8kva-8kw-48v-single-phase-hybrid-inverter-sun-8k-sg01lp1-eu-2-mppt-16kwp-pv-access-500vdc-150-425v-mppt-range-190a-charge-discharge-wifi-4g-monitoring-ip65-in-uganda",
+        "quantity": 1
+      },
+      {
+        "product_slug": "dyness-5-12kwh-51-2v-lithium-solar-battery-dl5-0c-100ah-50a-recommended-100a-max-discharge-6000-cycles-scalable-to-256kwh-in-uganda",
+        "quantity": 2
+      },
+      {
+        "product_slug": "jinko-620wp-n-type-jkm620n-66hl4m-v",
+        "quantity": 8
+      }
+    ],
+    "media": [
+      {
+        "file": "PHOTO-2026-10-20-22-43-08.jpg",
+        "stage": "other",
+        "alt": "Home system on a green iron-sheet roof: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-43-08 2.jpg",
+        "stage": "other",
+        "alt": "Home system on a green iron-sheet roof: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-43-09 2.jpg",
+        "stage": "other",
+        "alt": "Home system on a green iron-sheet roof: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.20.jpeg",
+        "stage": "other",
+        "alt": "Home system on a green iron-sheet roof: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.30.jpeg",
+        "stage": "other",
+        "alt": "Home system on a green iron-sheet roof: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.39.jpeg",
+        "stage": "other",
+        "alt": "Home system on a green iron-sheet roof: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.41 (1).jpeg",
+        "stage": "other",
+        "alt": "Home system on a green iron-sheet roof: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.41.jpeg",
+        "stage": "other",
+        "alt": "Home system on a green iron-sheet roof: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-43-10 3.jpg",
+        "stage": "other",
+        "alt": "Home system on a green iron-sheet roof: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-43-11.jpg",
+        "stage": "other",
+        "alt": "Home system on a green iron-sheet roof: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-43-10 2.jpg",
+        "stage": "installed",
+        "alt": "Panels on both faces of a green iron-sheet roof"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-43-10.jpg",
+        "stage": "other",
+        "alt": "Home system on a green iron-sheet roof: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.43.jpeg",
+        "stage": "other",
+        "alt": "Home system on a green iron-sheet roof: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.44.jpeg",
+        "stage": "other",
+        "alt": "Home system on a green iron-sheet roof: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-43-09 3.jpg",
+        "stage": "other",
+        "alt": "Home system on a green iron-sheet roof: work photo"
+      }
+    ],
+    "featured": true,
+    "published": true
+  },
+  {
+    "slug": "two-storey-roof-install",
+    "kind": "installation",
+    "title": "Panels on a two-storey house",
+    "summary": "Carrying large panels up to the roof by ladder.",
+    "story": null,
+    "location": null,
+    "system_size": null,
+    "completed_on": "2026-12-04",
+    "runs": [],
+    "kit": [
+      {
+        "product_slug": "jinko-725w-tiger-neo-jkm725n-66hl5-bdv",
+        "quantity": 6
+      }
+    ],
+    "media": [
+      {
+        "file": "PHOTO-2026-10-20-22-45-02.jpg",
+        "stage": "other",
+        "alt": "Panels on a two-storey house: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-45-04.jpg",
+        "stage": "other",
+        "alt": "Panels on a two-storey house: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-45-05 2.jpg",
+        "stage": "other",
+        "alt": "Panels on a two-storey house: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.34.jpeg",
+        "stage": "other",
+        "alt": "Panels on a two-storey house: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.36.jpeg",
+        "stage": "other",
+        "alt": "Panels on a two-storey house: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-45-05.jpg",
+        "stage": "other",
+        "alt": "Panels on a two-storey house: work photo"
+      }
+    ],
+    "featured": false,
+    "published": false
+  },
+  {
+    "slug": "farm-street-lights",
+    "kind": "installation",
+    "title": "Street lights for a farm and compound",
+    "summary": "Pole-mounted solar street lights along farm paths and compound walls.",
+    "story": null,
+    "location": null,
+    "system_size": null,
+    "completed_on": "2026-10-20",
+    "runs": [],
+    "kit": [
+      {
+        "product_slug": "blue-carbon-56w-solar-king-2",
+        "quantity": 8
+      }
+    ],
+    "media": [
+      {
+        "file": "PHOTO-2026-10-20-22-42-53 2.jpg",
+        "stage": "installed",
+        "alt": "Solar street light on a pole beside farmland"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-53 4.jpg",
+        "stage": "other",
+        "alt": "Street lights for a farm and compound: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-54 4.jpg",
+        "stage": "other",
+        "alt": "Street lights for a farm and compound: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-55.jpg",
+        "stage": "other",
+        "alt": "Street lights for a farm and compound: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-56.jpg",
+        "stage": "other",
+        "alt": "Street lights for a farm and compound: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-58 2.jpg",
+        "stage": "other",
+        "alt": "Street lights for a farm and compound: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-54 3.jpg",
+        "stage": "other",
+        "alt": "Street lights for a farm and compound: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-58.jpg",
+        "stage": "night",
+        "alt": "Street light against the evening sky"
+      }
+    ],
+    "featured": false,
+    "published": true
+  },
+  {
+    "slug": "estate-street-lights",
+    "kind": "installation",
+    "title": "Street lights for a housing estate",
+    "summary": "Lights and panels assembled on the ground before the poles go up.",
+    "story": null,
+    "location": null,
+    "system_size": null,
+    "completed_on": "2026-12-04",
+    "runs": [],
+    "kit": [
+      {
+        "product_slug": "24v-municipal-street-light-bct-olm-b-blue-carbon-solar-lights",
+        "quantity": 10
+      }
+    ],
+    "media": [
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.49 (1).jpeg",
+        "stage": "before",
+        "alt": "Light fittings and panels unpacked on the bare site"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.50.jpeg",
+        "stage": "other",
+        "alt": "Street lights for a housing estate: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.51 (1).jpeg",
+        "stage": "other",
+        "alt": "Street lights for a housing estate: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.51.jpeg",
+        "stage": "other",
+        "alt": "Street lights for a housing estate: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.52 (1).jpeg",
+        "stage": "other",
+        "alt": "Street lights for a housing estate: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.52.jpeg",
+        "stage": "other",
+        "alt": "Street lights for a housing estate: work photo"
+      }
+    ],
+    "featured": false,
+    "published": true
+  },
+  {
+    "slug": "facility-battery-backup",
+    "kind": "installation",
+    "title": "Battery backup for a small facility",
+    "summary": "Wall-mounted inverter and battery so the building keeps power during outages.",
+    "story": null,
+    "location": null,
+    "system_size": null,
+    "completed_on": "2026-12-04",
+    "runs": [],
+    "kit": [
+      {
+        "product_slug": "felicity-solar-2kw-2kva-24v-hybrid-solar-inverter-ivcm2024-pro-built-in-mppt-solar-charge-controller-230vac-output-90-280vac-input-lcd-display-generator-compatible-in-uganda",
+        "quantity": 1
+      },
+      {
+        "product_slug": "dyness-2-56kwh-25-6v-lifepo4-lithium-solar-battery-dl2-5-c-100ah-built-in-bms-50a-recommended-charge-discharge-130a-max-discharge-can-rs485-optional-wifi-ip20-stackable-up-to-16-units-40-96kwh-in-uganda",
+        "quantity": 1
+      }
+    ],
+    "media": [
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.46.jpeg",
+        "stage": "other",
+        "alt": "Battery backup for a small facility: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.47.jpeg",
+        "stage": "other",
+        "alt": "Battery backup for a small facility: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.48 (1).jpeg",
+        "stage": "installed",
+        "alt": "Technician setting up the inverter beside the battery"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.48.jpeg",
+        "stage": "other",
+        "alt": "Battery backup for a small facility: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.49.jpeg",
+        "stage": "other",
+        "alt": "Battery backup for a small facility: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.45.jpeg",
+        "stage": "other",
+        "alt": "Battery backup for a small facility: work photo"
+      }
+    ],
+    "featured": false,
+    "published": true
+  },
+  {
+    "slug": "arrays-from-recent-jobs",
+    "kind": "other",
+    "title": "Arrays from recent jobs",
+    "summary": "Rooftop and ground-mounted arrays on homes, schools and businesses.",
+    "story": null,
+    "location": null,
+    "system_size": null,
+    "completed_on": "2026-12-04",
+    "runs": [],
+    "kit": [],
+    "media": [
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.39 (2).jpeg",
+        "stage": "other",
+        "alt": "Arrays from recent jobs: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.42.jpeg",
+        "stage": "other",
+        "alt": "Arrays from recent jobs: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.45 (1).jpeg",
+        "stage": "other",
+        "alt": "Arrays from recent jobs: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.45 (2).jpeg",
+        "stage": "other",
+        "alt": "Arrays from recent jobs: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.46 (1).jpeg",
+        "stage": "other",
+        "alt": "Arrays from recent jobs: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.46 (2).jpeg",
+        "stage": "other",
+        "alt": "Arrays from recent jobs: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.35.jpeg",
+        "stage": "other",
+        "alt": "Arrays from recent jobs: work photo"
+      }
+    ],
+    "featured": false,
+    "published": true
+  },
+  {
+    "slug": "hybrid-inverter-and-batteries",
+    "kind": "product",
+    "title": "Hybrid inverter with lithium batteries",
+    "summary": "How the inverter and batteries look once they are on the wall.",
+    "story": null,
+    "location": null,
+    "system_size": null,
+    "completed_on": "2026-12-04",
+    "runs": [],
+    "kit": [
+      {
+        "product_slug": "felicity-8kw-48v-single-phase-hybrid-solar-inverter-ivem8048-ii-10kwp-pv-500v-voc-90-450v-mppt-2-pv-inputs-150a-charge-wifi-gen-in-uganda",
+        "quantity": 1
+      },
+      {
+        "product_slug": "felicity-200ah-51-2v-10kwh-lithium-solar-battery-fla48200-built-in-bms-and-wifi-6-000-cycles-25-c-80-dod-parallel-up-to-150kwh-or-15-units-in-uganda",
+        "quantity": 2
+      }
+    ],
+    "media": [
+      {
+        "file": "PHOTO-2026-10-20-22-43-05 2.jpg",
+        "stage": "other",
+        "alt": "Hybrid inverter with lithium batteries: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-43-06 2.jpg",
+        "stage": "other",
+        "alt": "Hybrid inverter with lithium batteries: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.42 (1).jpeg",
+        "stage": "other",
+        "alt": "Hybrid inverter with lithium batteries: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.43 (1).jpeg",
+        "stage": "other",
+        "alt": "Hybrid inverter with lithium batteries: work photo"
+      }
+    ],
+    "featured": false,
+    "published": true
+  },
+  {
+    "slug": "pole-mounted-street-light",
+    "kind": "product",
+    "title": "Pole-mounted solar street light",
+    "summary": "Panel, light and battery in one unit on top of the pole.",
+    "story": null,
+    "location": null,
+    "system_size": null,
+    "completed_on": "2026-10-20",
+    "runs": [],
+    "kit": [
+      {
+        "product_slug": "blue-carbon-56w-solar-king-2",
+        "quantity": 1
+      }
+    ],
+    "media": [
+      {
+        "file": "PHOTO-2026-10-20-22-42-54 2.jpg",
+        "stage": "other",
+        "alt": "Pole-mounted solar street light: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-55 3.jpg",
+        "stage": "other",
+        "alt": "Pole-mounted solar street light: work photo"
+      },
+      {
+        "file": "PHOTO-2026-10-20-22-42-56 2.jpg",
+        "stage": "other",
+        "alt": "Pole-mounted solar street light: work photo"
+      }
+    ],
+    "featured": false,
+    "published": true
+  },
+  {
+    "slug": "unboxing-panels-on-site",
+    "kind": "other",
+    "title": "Unboxing panels on site",
+    "summary": "New panels checked out of the box before installation.",
+    "story": null,
+    "location": null,
+    "system_size": null,
+    "completed_on": "2026-12-04",
+    "runs": [],
+    "kit": [],
+    "media": [
+      {
+        "file": "PHOTO-2026-10-20-22-43-09.jpg",
+        "stage": "other",
+        "alt": "Unboxing panels on site: work photo"
+      },
+      {
+        "file": "WhatsApp Image 2026-12-04 at 20.09.33.jpeg",
+        "stage": "other",
+        "alt": "Unboxing panels on site: work photo"
+      }
+    ],
+    "featured": false,
+    "published": true
+  }
+]

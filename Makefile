@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help up down db-shell redis-shell migrate admin-create run dev check fmt fix test api-artifacts docker-build docker-run verify ready
+.PHONY: help up down db-shell redis-shell migrate admin-create run dev check fmt fix test api-artifacts seed docker-build docker-run verify ready
 
 help:
 	@printf '%s\n' \
@@ -15,6 +15,7 @@ help:
 		'make dev          Start services, migrate, and run the API' \
 		'make fix          Auto-fix Clippy errors and format the code' \
 		'make api-artifacts  Regenerate OpenAPI and API client files' \
+		'make seed         Load dev products and gallery (needs ADMIN_EMAIL, ADMIN_PASSWORD)' \
 		'make verify       Format check, Clippy, and tests' \
 		'make ready        Fix, then verify'
 
@@ -67,6 +68,9 @@ test:
 
 api-artifacts:
 	python3 scripts/generate_api_artifacts.py
+
+seed:
+	python3 scripts/seed_dev_data.py
 
 verify:
 	python3 scripts/generate_api_artifacts.py --check

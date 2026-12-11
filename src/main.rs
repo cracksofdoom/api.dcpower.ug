@@ -3,6 +3,7 @@ mod config;
 mod customer;
 mod document;
 mod file;
+mod gallery;
 mod health;
 mod http;
 mod idempotency;
@@ -125,6 +126,7 @@ async fn main() -> anyhow::Result<()> {
                 .merge(order::routes())
                 .merge(payment::routes())
                 .merge(file::routes())
+                .merge(gallery::routes())
                 .merge(notification::routes()),
         )
         .layer(RequestBodyLimitLayer::new(6 * 1024 * 1024))

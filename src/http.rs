@@ -21,6 +21,8 @@ pub enum ApiError {
     NotFound,
     #[error("conflict: {0}")]
     Conflict(String),
+    #[error("unprocessable: {0}")]
+    Unprocessable(String),
     #[error("unauthorized")]
     Unauthorized,
     #[error("too many login attempts; try again later")]
@@ -99,6 +101,7 @@ impl IntoResponse for ApiError {
             Self::BadRequest(_) => StatusCode::BAD_REQUEST,
             Self::NotFound => StatusCode::NOT_FOUND,
             Self::Conflict(_) => StatusCode::CONFLICT,
+            Self::Unprocessable(_) => StatusCode::UNPROCESSABLE_ENTITY,
             Self::Unauthorized => StatusCode::UNAUTHORIZED,
             Self::TooManyRequests => StatusCode::TOO_MANY_REQUESTS,
             Self::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
@@ -108,15 +111,17 @@ impl IntoResponse for ApiError {
             Self::BadRequest(_) => "bad_request",
             Self::NotFound => "not_found",
             Self::Conflict(_) => "conflict",
+            Self::Unprocessable(_) => "unprocessable",
             Self::Unauthorized => "unauthorized",
             Self::TooManyRequests => "rate_limited",
             Self::Unavailable(_) => "service_unavailable",
             Self::Internal => "internal_error",
         };
         let message = match &self {
-            Self::BadRequest(message) | Self::Conflict(message) | Self::Unavailable(message) => {
-                message.clone()
-            }
+            Self::BadRequest(message)
+            | Self::Conflict(message)
+            | Self::Unprocessable(message)
+            | Self::Unavailable(message) => message.clone(),
             Self::NotFound => "We couldn't find what you requested".into(),
             Self::Unauthorized => "Please sign in or check your access details".into(),
             Self::TooManyRequests => "Too many attempts. Please try again later".into(),

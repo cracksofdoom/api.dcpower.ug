@@ -92,6 +92,38 @@ schemas["DocumentLineItem"] = obj({"sku": string, "product_name": string, "quant
 schemas["DocumentDetail"] = obj({**document_props, "items": array(ref("DocumentLineItem"))}, [*document_props, "items"])
 schemas["DocumentUpdate"] = obj({"notes": string, "status": {"type":"string","enum":["issued","void"]}}, ["notes", "status"], additionalProperties=False)
 
+gallery_kind = {"type": "string", "enum": ["installation", "product", "other"]}
+nullable_date = {"type": "string", "format": "date", "nullable": True}
+def text(max_length, nullable=False, min_length=None):
+    value = {"type": "string", "maxLength": max_length}
+    if nullable:
+        value["nullable"] = True
+    if min_length is not None:
+        value["minLength"] = min_length
+    return value
+schemas["GalleryProduct"] = obj({"product_id": uuid, "quantity": {"type": "integer", "format": "int64", "minimum": 1, "maximum": 999}}, ["product_id", "quantity"])
+gallery_media_props = {
+    "type": {"type": "string", "enum": ["image", "video"]},
+    "stage": {"type": "string", "enum": ["before", "installed", "night", "other"], "description": "At most one image each for before, installed and night"},
+    "image_id": {**nullable_uuid, "description": "Required for images: an id from POST /api/v1/images"},
+    "video_url": {**nullable_string, "description": "Required for videos: a YouTube link, stored as https://www.youtube.com/watch?v={id}"},
+    "caption": text(120, True), "alt": text(200, True),
+}
+schemas["GalleryMediaInput"] = obj(gallery_media_props, ["type", "stage"])
+schemas["GalleryMedia"] = obj({"id": uuid, **gallery_media_props}, ["id", *gallery_media_props])
+gallery_props = {
+    "slug": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 80},
+    "kind": gallery_kind, "title": text(120, min_length=3),
+    "summary": text(300, True), "story": {**text(4000, True), "description": "Blank lines separate paragraphs"},
+    "location": {**text(80, True), "description": "Town or district only"}, "system_size": text(60, True),
+    "completed_on": nullable_date, "runs": {**array(text(60)), "maxItems": 12},
+    "products": {**array(ref("GalleryProduct")), "maxItems": 20},
+    "featured": {"type": "boolean"}, "published": {"type": "boolean"},
+}
+schemas["GalleryEntryInput"] = obj({**gallery_props, "media": {**array(ref("GalleryMediaInput")), "maxItems": 24}}, ["slug", "kind", "title"])
+schemas["GalleryEntry"] = obj({"id": uuid, **gallery_props, "media": array(ref("GalleryMedia")), "created_at": datetime, "updated_at": datetime},
+    ["id", *gallery_props, "media", "created_at", "updated_at"])
+
 product_example = {
     "slug": "panel-450", "sku": "PANEL-450", "name": "450 W solar panel",
     "brand": "DC Power", "category": "Solar Panels & Lighting", "price": 550000,
@@ -103,6 +135,19 @@ order_example = {
     "customer_name": "Amina", "customer_email": "amina@example.com",
     "customer_phone": "0772123456", "delivery_address": "Kampala",
     "payment_method": "cash_on_delivery", "items": [{"product_id": "{{productId}}", "quantity": 1}],
+}
+
+gallery_example = {
+    "slug": "home-system-mukono", "kind": "installation", "title": "Home system",
+    "summary": "Panels on the back roof, battery and inverter in the store room.",
+    "story": "Longer text. Blank lines separate paragraphs.", "location": "Mukono",
+    "system_size": "2.4 kW", "completed_on": "2026-11-20", "runs": ["8 lights", "a TV", "phone charging"],
+    "products": [{"product_id": "{{productId}}", "quantity": 4}],
+    "media": [
+        {"type": "image", "stage": "before", "image_id": "{{imageId}}", "alt": "Bare iron-sheet roof before the work"},
+        {"type": "video", "stage": "other", "video_url": "https://youtu.be/XXXXXXXXXXX", "caption": "Walk-through"},
+    ],
+    "featured": False, "published": True,
 }
 
 ENDPOINTS = []
@@ -137,12 +182,19 @@ add("post", "/api/v1/admin/products/{id}/inventory", "Adjust inventory", "Invent
 add("get", "/api/v1/admin/products/{id}/inventory", "Inventory history", "Inventory", "InventoryMovement[]", auth=True, path_vars={"id":"productId"}, query=[("limit", "1 to 100"), ("offset", "Nonnegative offset")])
 add("post", "/api/v1/images", "Upload image", "Images", "Image", 201, auth=True, binary="image/png", description="Send raw JPEG, PNG, or WebP bytes, at most 5 MiB; choose an image file in the client.", script="if (pm.response.code === 201) pm.environment.set('imageId', pm.response.json().data.id);")
 add("get", "/api/v1/images/{id}", "Download image", "Images", status=200, binary="response", path_vars={"id":"imageId"})
+add("get", "/api/v1/gallery", "List gallery", "Gallery", "GalleryEntry[]", query=[("kind", "installation, product or other"), ("limit", "1 to 100"), ("offset", "Nonnegative offset")], description="Published entries only: featured first, then newest completed_on.")
+add("get", "/api/v1/gallery/{slug}", "Get gallery entry", "Gallery", "GalleryEntry", path_vars={"slug":"gallerySlug"}, description="404 when the entry is missing or unpublished.")
+add("get", "/api/v1/admin/gallery", "List all gallery entries", "Gallery", "GalleryEntry[]", auth=True, query=[("kind", "installation, product or other"), ("limit", "1 to 100"), ("offset", "Nonnegative offset")], description="Same as List gallery, drafts included.")
+add("post", "/api/v1/admin/gallery", "Create gallery entry", "Gallery", "GalleryEntry", 201, "GalleryEntryInput", gallery_example, True, description="409 for a duplicate slug; 422 for an unknown product_id or image_id, or a video_url that is not YouTube. Media ids are assigned by the server.", script="if (pm.response.code === 201) { pm.environment.set('galleryId', pm.response.json().data.id); pm.environment.set('gallerySlug', pm.response.json().data.slug); }")
+add("put", "/api/v1/admin/gallery/{id}", "Replace gallery entry", "Gallery", "GalleryEntry", body="GalleryEntryInput", example=gallery_example, auth=True, path_vars={"id":"galleryId"}, description="Replaces the whole entry. Media get new ids on every write.")
+add("delete", "/api/v1/admin/gallery/{id}", "Delete gallery entry", "Gallery", status=204, auth=True, path_vars={"id":"galleryId"})
 add("post", "/api/v1/orders", "Create order", "Orders", "OrderDetail", 201, "OrderInput", order_example, headers=[("Idempotency-Key", "UUID identifying this checkout; reuse only for retries", "idempotencyKey")], description="Place a guest order or send a customer JWT to associate it with the signed-in account. Returns an order number and automatically issues a PDF invoice.", script="if ([200, 201].includes(pm.response.code)) { pm.environment.set('orderId', pm.response.json().data.id); pm.environment.set('orderNo', pm.response.json().data.order_no); pm.environment.set('orderKey', pm.environment.get('idempotencyKey')); }")
 add("get", "/api/v1/orders/{id}", "Get customer order", "Orders", "OrderDetail", headers=[("X-Order-Key", "Checkout idempotency UUID", "orderKey")], path_vars={"id":"orderId"})
 add("get", "/api/v1/admin/orders", "List orders", "Orders", "Order[]", auth=True, query=[("limit", "1 to 100"), ("offset", "Nonnegative offset")])
 add("get", "/api/v1/admin/orders/{id}", "Get admin order", "Orders", "OrderDetail", auth=True, path_vars={"id":"orderId"})
 add("post", "/api/v1/admin/orders/{id}/fulfill", "Fulfill order", "Orders", "OrderDetail", auth=True, path_vars={"id":"orderId"})
 add("post", "/api/v1/admin/orders/{id}/cancel", "Cancel order", "Orders", "OrderDetail", auth=True, path_vars={"id":"orderId"})
+add("post", "/api/v1/orders/{id}/payment", "Pay for order", "Payments", "OrderDetail", 202, "PayInput", {"phone_number": "0772123456"}, headers=[("X-Order-Key", "Checkout idempotency UUID; or send a customer bearer token instead for an order on that account", "orderKey")], path_vars={"id":"orderId"}, description="Start an MTN or Airtel mobile money charge on the given number for a guest or customer order. Returns 202 when a charge starts and 200 when one is already in progress.")
 add("get", "/api/v1/admin/payments", "List payments", "Payments", "PaymentSummary[]", auth=True, query=[("limit", "1 to 100"), ("offset", "Nonnegative offset")])
 add("get", "/api/v1/admin/payments/{id}", "Get payment order", "Payments", "Order", auth=True, path_vars={"id":"orderId"})
 add("post", "/api/v1/admin/orders/{id}/payment/initiate", "Initiate mobile payment", "Payments", "Order", auth=True, path_vars={"id":"orderId"})
@@ -172,6 +224,7 @@ add("get", "/api/v1/me/receipts/{id}", "My receipt", "Customers", "DocumentDetai
 add("get", "/api/v1/me/receipts/{id}/pdf", "My receipt PDF", "Customers", auth="customer", binary="pdf", path_vars={"id":"receiptId"})
 add("get", "/s/{code}", "Open short document link", "Documents", status=307, path_vars={"code": "shortCode"}, description="Redirect to the signed PDF URL associated with a notification link.")
 
+schemas["PayInput"] = obj({"phone_number": string}, ["phone_number"])
 schemas["WebhookPayload"] = obj({"data": obj({"transaction": obj({"reference": string, "uuid": uuid}, ["reference", "uuid"])}, ["transaction"])}, ["data"])
 
 
@@ -193,6 +246,8 @@ def spec_parameter(name, location, description, required=False):
         value["schema"] = uuid
     if name == "token":
         value["required"] = True
+    if name == "kind" and location == "query":
+        value["schema"] = gallery_kind
     return value
 
 
@@ -244,9 +299,9 @@ if router_paths != set(paths):
 
 spec = {
     "openapi": "3.0.3",
-    "info": {"title": "DC Power Shop API", "version": "0.2.0", "description": "Solar catalog, inventory, customer and guest orders, payments, PDF invoices and receipts, and JWT authentication. Create an admin with `make admin-create EMAIL=you@example.com`. All money values are integer UGX. JSON success responses use data; paginated lists also include pagination. Errors use error.code and error.message."},
+    "info": {"title": "DC Power Shop API", "version": "0.2.0", "description": "Solar catalog, installation gallery, inventory, customer and guest orders, payments, PDF invoices and receipts, and JWT authentication. Create an admin with `make admin-create EMAIL=you@example.com`. All money values are integer UGX. JSON success responses use data; paginated lists also include pagination. Errors use error.code and error.message."},
     "servers": [{"url": "http://127.0.0.1:5000", "description": "Local API"}],
-    "tags": [{"name": tag} for tag in ("System", "Authentication", "Customers", "Products", "Inventory", "Images", "Orders", "Payments", "Notifications", "Documents")],
+    "tags": [{"name": tag} for tag in ("System", "Authentication", "Customers", "Products", "Inventory", "Images", "Gallery", "Orders", "Payments", "Notifications", "Documents")],
     "paths": paths,
     "components": {"securitySchemes": {"adminBearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}, "customerBearer": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}}, "schemas": schemas},
 }
@@ -298,6 +353,7 @@ variables = {
     "idempotencyKey": "8b72da9c-d751-4459-b5ed-c752dc4d4cb5",
     "imageId": "00000000-0000-4000-8000-000000000003",
     "notificationId": "00000000-0000-4000-8000-000000000004",
+    "galleryId": "00000000-0000-4000-8000-000000000008", "gallerySlug": "home-system-mukono",
     "marzpayTimestamp": "", "marzpaySignature": "",
     "providerReference": "", "providerTransactionId": "00000000-0000-4000-8000-000000000005",
 }
